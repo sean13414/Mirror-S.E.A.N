@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>S.E.A.N. Desktop Companion</title>
+  <link rel="icon" type="image/png" href="/static/icons/sean_desktop.png" />
+  <link rel="stylesheet" href="/static/style.css?v=8" />
+  <style>
+    html,
+    body {
+      background: transparent !important;
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    .overlay-shell {
+      position: relative;
+      width: 340px;
+      height: 490px;
+      margin: 0 auto;
+    }
+
+    .overlay-chat-bar {
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      top: 6px;
+      display: flex;
+      gap: 6px;
+      padding: 6px 8px;
+      border-radius: 14px;
+      background: #0f172a;
+      border: 1px solid #38bdf8;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.65);
+      pointer-events: auto;
+      z-index: 80;
+    }
+
+    .overlay-chat-input {
+      flex: 1;
+      min-width: 0;
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid #64748b;
+      border-radius: 9px;
+      padding: 6px 10px;
+      font-size: 13px;
+      outline: none;
+      user-select: text;
+      pointer-events: auto;
+      caret-color: #38bdf8;
+    }
+
+    .overlay-chat-input:focus {
+      border-color: #38bdf8;
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.45);
+    }
+
+    .overlay-chat-send {
+      border: none;
+      border-radius: 9px;
+      background: #0284c7;
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 12px;
+      cursor: pointer;
+    }
+
+    .overlay-chat-send:hover {
+      background: #0ea5e9;
+    }
+
+    .avatar-stage-overlay {
+      position: absolute !important;
+      left: 10px !important;
+      top: 76px !important;
+      width: 320px;
+      height: 380px;
+    }
+
+    .avatar-stage-overlay .avatar-bubble {
+      top: -22px;
+      bottom: auto;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 292px;
+      max-width: 292px;
+      max-height: 92px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      font-size: 12px;
+      line-height: 1.35;
+      background: #0f172a;
+      pointer-events: none;
+      z-index: 65;
+    }
+
+    /* Generous interactive capture area over S.E.A.N. */
+    .avatar-stage-overlay .avatar-hitbox {
+      z-index: 25;
+      width: 230px;
+      height: 330px;
+      bottom: 8px;
+      border-radius: 36px;
+      background: transparent;
+      user-select: none;
+    }
+
+    .overlay-controls {
+      position: absolute;
+      left: 50%;
+      bottom: 4px;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: #0f172a;
+      border: 1px solid #38bdf8;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+      pointer-events: auto;
+      user-select: none;
+      z-index: 80;
+    }
+
+    .overlay-btn {
+      border: none;
+      background: #1e293b;
+      color: #f8fafc;
+      font-size: 12px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .overlay-btn:hover {
+      background: #0284c7;
+    }
+
+    .overlay-btn-close:hover {
+      background: #dc2626;
+    }
+  </style>
+</head>
+<body>
+  <div class="overlay-shell">
+    <form id="overlay-chat-form" class="overlay-chat-bar">
+      <button id="overlay-mic-btn" type="button" class="overlay-chat-send hidden" title="Speak to S.E.A.N.">🎙</button>
+      <input
+        id="overlay-chat-input"
+        class="overlay-chat-input"
+        type="text"
+        placeholder="Talk to S.E.A.N. (anything, jump, sleep)..."
+        autocomplete="off"
+      />
+      <button type="submit" class="overlay-chat-send">Talk</button>
+    </form>
+
+    <div id="avatar-stage" class="avatar-stage avatar-stage-overlay" data-overlay="true">
+      <div id="avatar-bubble" class="avatar-bubble hidden"></div>
+      <div
+        id="avatar-hitbox"
+        role="button"
+        tabindex="0"
+        class="avatar-hitbox"
+        title="Click, drag & drop, double-click, right-click, hover, or scroll on S.E.A.N."
+        aria-label="Interact with S.E.A.N. desktop companion"
+      ></div>
+    </div>
+
+    <div id="overlay-controls" class="overlay-controls">
+      <button id="avatar-mode-btn" type="button" class="overlay-btn">Auto</button>
+      <button id="overlay-mute-btn" type="button" class="overlay-btn" title="Mute or unmute S.E.A.N. voice">Voice: On</button>
+      <button id="overlay-open-web" type="button" class="overlay-btn" title="Open full chat window">Web</button>
+      <button id="overlay-close-btn" type="button" class="overlay-btn overlay-btn-close" title="Close desktop companion">X</button>
+    </div>
+  </div>
+
+  <script src="/static/vendor/three.min.js"></script>
+  <script src="/static/vendor/GLTFLoader.js"></script>
+  <script>
+    (function initOverlayCompanion() {
+      const speechSupported = "speechSynthesis" in window;
+      let serverTtsReady = false;
+      let activeAudio = null;
+      let conversationId = null;
+      window.seanVoiceMuted = false;
+
+      fetch("/api/voice/status")
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (data && data.provider !== "browser" && data.ready) {
+            serverTtsReady = true;
+          }
+        })
+        .catch(() => {});
+
+      function cleanForSpeech(text) {
+        return String(text || "")
+          .replace(/```[\w-]*\n?[\s\S]*?```/g, " code example shown on screen. ")
+          .replace(/\[([^\]]+)\]\(https?:\/\/[^\s)]+\)/g, "$1")
+          .replace(/https?:\/\/\S+/g, "the shared link")
+          .replace(/^\s{0,3}#{1,6}\s+/gm, "")
+          .replace(/^\s*(?:[-*•]|\d+\.)\s+/gm, "")
+          .replace(/`([^`]+)`/g, "$1")
+          .replace(/\*\*\*([^*]+)\*\*\*|\*\*([^*]+)\*\*|\*([^*]+)\*/g, "$1$2$3")
+          .replace(/\bS\.E\.A\.N\.?/g, "Sean")
+          .replace(/[ \t]+/g, " ")
+          .trim();
+      }
+
+      function stopSpeech() {
+        if (activeAudio) {
+          activeAudio.pause();
+          activeAudio = null;
+        }
+        if (window.pywebview?.api?.stop_speaking) {
+          window.pywebview.api.stop_speaking();
+        }
+        if (speechSupported) {
+          window.speechSynthesis.cancel();
+        }
+      }
+
+      window.seanSpeakLine = (rawText, options = {}) => {
+        if (window.seanVoiceMuted) return false;
+        const cleaned = cleanForSpeech(rawText);
+        if (!cleaned) return false;
+        stopSpeech();
+        const targetRate = typeof options.rate === "number" ? options.rate : 1.0;
+        const targetPitch = typeof options.pitch === "number" ? options.pitch : 1.0;
+
+        if (serverTtsReady) {
+          fetch("/api/voice/speak", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ text: cleaned, skip_code_blocks: true }),
+          })
+            .then((res) => (res.ok ? res.blob() : null))
+            .then((blob) => {
+              if (!blob) return;
+              const url = URL.createObjectURL(blob);
+              const audio = new Audio(url);
+              audio.playbackRate = targetRate;
+              activeAudio = audio;
+              window.seanAvatar?.startSpeechSession?.();
+              const stopPump = window.seanAvatar?.attachAudioElement
+                ? window.seanAvatar.attachAudioElement(audio, () => activeAudio === audio)
+                : () => {};
+              const cleanup = () => {
+                stopPump();
+                URL.revokeObjectURL(url);
+                if (activeAudio === audio) activeAudio = null;
+                window.seanAvatar?.endSpeechSession?.();
+              };
+              audio.onended = cleanup;
+              audio.onerror = cleanup;
+              audio.play().catch(cleanup);
+            })
+            .catch(() => {});
+          return true;
+        }
+
+        if (window.pywebview?.api?.speak) {
+          window.seanAvatar?.startSpeechSession?.();
+          window.pywebview.api.speak(cleaned, targetRate, targetPitch);
+          return true;
+        }
+
+        if (!speechSupported) return false;
+        const utter = new SpeechSynthesisUtterance(cleaned);
+        utter.rate = targetRate;
+        utter.pitch = targetPitch;
+        utter.onstart = () => window.seanAvatar?.startSpeechSession?.();
+        utter.onboundary = (ev) => {
+          if (ev.name && ev.name !== "word") return;
+          const idx = ev.charIndex || 0;
+          const len = ev.charLength || 6;
+          const word = cleaned.slice(idx, idx + len);
+          const tail = cleaned.slice(idx + len, idx + len + 2);
+          const punctHit = tail.match(/^[,.?!]/);
+          window.seanAvatar?.notifyWordSpoken?.(word, punctHit ? punctHit[0] : "");
+        };
+        utter.onpause = () => window.seanAvatar?.setSpeechPause?.(",", true);
+        utter.onend = () => window.seanAvatar?.endSpeechSession?.();
+        utter.onerror = () => window.seanAvatar?.endSpeechSession?.();
+        window.speechSynthesis.speak(utter);
+        return true;
+      };
+
+      const chatForm = document.getElementById("overlay-chat-form");
+      const chatInput = document.getElementById("overlay-chat-input");
+      const overlayMicBtn = document.getElementById("overlay-mic-btn");
+      const controlsBar = document.getElementById("overlay-controls");
+      const muteBtn = document.getElementById("overlay-mute-btn");
+      const openWebBtn = document.getElementById("overlay-open-web");
+      const closeBtn = document.getElementById("overlay-close-btn");
+
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+      if (SpeechRec && overlayMicBtn) {
+        overlayMicBtn.classList.remove("hidden");
+        let rec = null;
+        let listening = false;
+        overlayMicBtn.addEventListener("click", () => {
+          if (listening && rec) {
+            rec.stop();
+            return;
+          }
+          rec = new SpeechRec();
+          rec.lang = "en-US";
+          rec.interimResults = true;
+          rec.continuous = false;
+          rec.onstart = () => {
+            listening = true;
+            overlayMicBtn.textContent = "⏹";
+            window.seanAvatar?.setTypingPause(true);
+            window.seanAvatar?.setState("thinking");
+          };
+          rec.onresult = (e) => {
+            const text = Array.from(e.results).map((r) => r[0]?.transcript || "").join(" ").trim();
+            chatInput.value = text;
+            const last = e.results[e.results.length - 1];
+            if (last?.isFinal && text) {
+              rec.stop();
+              chatForm.requestSubmit();
+            }
+          };
+          rec.onerror = () => {
+            listening = false;
+            overlayMicBtn.textContent = "🎙";
+            window.seanAvatar?.setState("idle");
+            window.seanAvatar?.setTypingPause(false);
+          };
+          rec.onend = () => {
+            listening = false;
+            overlayMicBtn.textContent = "🎙";
+            window.seanAvatar?.setState("idle");
+            window.seanAvatar?.setTypingPause(false);
+          };
+          rec.start();
+        });
+      }
+
+      async function activateTextbox() {
+        window.seanAvatar?.setTypingPause(true);
+        if (window.pywebview?.api?.focus_window) {
+          try {
+            await window.pywebview.api.focus_window();
+          } catch {
+            // Best-effort host focus
+          }
+        }
+        chatInput.focus({ preventScroll: true });
+      }
+
+      chatForm.addEventListener("pointerenter", () => {
+        window.seanAvatar?.setTypingPause(true);
+      });
+      chatForm.addEventListener("pointerleave", () => {
+        if (document.activeElement !== chatInput) {
+          window.seanAvatar?.setTypingPause(false);
+        }
+      });
+      controlsBar.addEventListener("pointerenter", () => {
+        window.seanAvatar?.setTypingPause(true);
+      });
+      controlsBar.addEventListener("pointerleave", () => {
+        if (document.activeElement !== chatInput) {
+          window.seanAvatar?.setTypingPause(false);
+        }
+      });
+
+      chatInput.addEventListener("pointerdown", () => {
+        activateTextbox();
+      });
+
+      chatInput.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") {
+          chatInput.blur();
+        }
+      });
+
+      chatInput.addEventListener("focus", () => {
+        window.seanAvatar?.setTypingPause(true);
+      });
+      chatInput.addEventListener("blur", () => {
+        window.seanAvatar?.setTypingPause(false);
+      });
+
+      muteBtn.addEventListener("click", () => {
+        window.seanVoiceMuted = !window.seanVoiceMuted;
+        muteBtn.textContent = window.seanVoiceMuted ? "Voice: Off" : "Voice: On";
+        if (window.seanVoiceMuted) {
+          stopSpeech();
+        } else {
+          window.seanSpeakLine("Voice is back on!");
+        }
+      });
+
+      openWebBtn.addEventListener("click", () => {
+        if (window.pywebview?.api?.open_chat) {
+          window.pywebview.api.open_chat();
+        } else {
+          window.open("/", "_blank");
+        }
+      });
+
+      closeBtn.addEventListener("click", () => {
+        stopSpeech();
+        if (window.pywebview?.api?.quit_pet) {
+          window.pywebview.api.quit_pet();
+        } else {
+          window.close();
+        }
+      });
+
+      chatForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const message = chatInput.value.trim();
+        if (!message) return;
+        chatInput.value = "";
+        window.seanAvatar?.setState("thinking");
+        try {
+          const res = await fetch("/api/chat", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ message, conversation_id: conversationId }),
+          });
+          const data = await res.json();
+          window.seanAvatar?.setState("idle");
+          const isSupportPersona =
+            ["listen_only", "encourage", "reflect_and_cope", "safety_escalation"].includes(
+              data?.support_mode
+            ) ||
+            (data?.support_mode === "expression_coach" &&
+              ["identify_emotion", "understand_situation", "manage_reaction"].includes(
+                data?.emotional_intent
+              ));
+          window.seanAvatar?.setEmotionalSupport?.(isSupportPersona);
+          if (!res.ok) {
+            const errMsg = data?.detail || "Something went wrong — check the web panel.";
+            window.seanAvatar?.wave(`S.E.A.N.: ${errMsg}`);
+            window.seanSpeakLine(errMsg);
+            return;
+          }
+          if (data.conversation_id) conversationId = data.conversation_id;
+          if (Array.isArray(data.avatar_actions) && data.avatar_actions.length > 0) {
+            window.seanAvatar?.performActions(data.avatar_actions);
+            const hasSpoken = data.avatar_actions.some((a) => Boolean(a.say));
+            if (data.reply && !hasSpoken) {
+              window.seanAvatar?.wave(`S.E.A.N.: ${data.reply}`);
+              window.seanSpeakLine(data.reply);
+            }
+          } else if (data.reply) {
+            window.seanAvatar?.wave(`S.E.A.N.: ${data.reply}`);
+            window.seanSpeakLine(data.reply);
+          }
+        } catch {
+          window.seanAvatar?.setState("idle");
+          window.seanAvatar?.wave("S.E.A.N.: I lost connection to my brain server!");
+          window.seanSpeakLine("I lost connection to my brain server!");
+        }
+      });
+    })();
+  </script>
+  <script src="/static/avatar.js?v=13"></script>
+</body>
+</html>

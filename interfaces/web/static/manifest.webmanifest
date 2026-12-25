@@ -1,0 +1,18 @@
+{
+  "id": "./",
+  "name": "MIRROR 1.0 — S.E.A.N.",
+  "short_name": "S.E.A.N.",
+  "description": "Self-Evolving Adaptive Navigator — personal AI companion & 3D workspace.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#080D19",
+  "theme_color": "#080D19",
+  "icons": [
+    {
+      "src": "./static/icons/mirror_web.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

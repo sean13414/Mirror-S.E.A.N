@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+  <meta name="apple-mobile-web-app-title" content="S.E.A.N." />
+  <title>MIRROR 1.0 — S.E.A.N. Personal AI Workspace</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #080d19; color: #f3f6ff; }
+  </style>
+  <link rel="icon" type="image/png" href="/static/icons/mirror_web.png" />
+  <link rel="apple-touch-icon" href="/static/icons/mirror_web.png" />
+  <link rel="manifest" href="/static/manifest.webmanifest" />
+  <link rel="stylesheet" href="/static/style.css?v=11" />
+</head>
+<body>
+  <div class="mirror-bg" aria-hidden="true"></div>
+
+  <div class="mirror-shell" id="mirror-shell">
+    <!-- Top Workspace Chrome & Primary Section Strip -->
+    <header class="mirror-topbar">
+      <div class="topbar-left">
+        <button id="sidebar-toggle-btn" type="button" class="icon-pill mobile-only" title="Toggle Navigation">☰</button>
+        <div class="mirror-brand">
+          <svg class="mirror-logo-svg" viewBox="0 0 36 32" fill="none" aria-hidden="true">
+            <path d="M4 27V7L18 18L32 7V27" stroke="url(#mirrorGrad)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
+            <defs>
+              <linearGradient id="mirrorGrad" x1="4" y1="6" x2="32" y2="28" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#35BFFF" />
+                <stop offset="1" stop-color="#8955FF" />
+              </linearGradient>
+            </defs>
+          </svg>
+          <span class="mirror-title">MIRROR <small>1.0</small></span>
+        </div>
+      </div>
+
+      <nav class="topnav-tabs" aria-label="Workspace Sections">
+        <button type="button" class="nav-pill active" data-nav="home">Workspace</button>
+        <button type="button" class="nav-pill" data-nav="chat">Chat</button>
+        <button type="button" class="nav-pill" data-nav="memory">Memory</button>
+        <button type="button" class="nav-pill" data-nav="intelligence">Intelligence</button>
+        <button type="button" class="nav-pill" data-nav="navigation">Navigation</button>
+        <button type="button" class="nav-pill" data-nav="settings">Settings</button>
+      </nav>
+
+      <div class="topbar-right">
+        <span id="status-badge" class="status-chip badge-loading">Checking...</span>
+        <button id="eco-toggle-btn" type="button" class="icon-pill" title="Eco Mode saves RAM and GPU (disables heavy blur and caps 3D FPS)">🌿 Eco: On</button>
+        <button id="voice-toggle-btn" type="button" class="icon-pill" title="Toggle voice output">🔇 Voice Off</button>
+        <button id="voice-stop-btn" type="button" class="icon-pill hidden" title="Stop speaking">⏹ Stop</button>
+        <button id="right-panel-toggle-btn" type="button" class="icon-pill" title="Collapse/Expand Right Panel">◫ Panel</button>
+      </div>
+    </header>
+
+    <div class="mirror-body" id="mirror-body">
+      <!-- LEFT SIDEBAR -->
+      <aside class="left-sidebar glass-panel" id="sidebar">
+        <div class="sean-identity-card">
+          <div class="sean-avatar-badge" aria-hidden="true">
+            <svg viewBox="0 0 36 36" fill="none">
+              <polygon points="18,4 32,29 4,29" stroke="#35BFFF" stroke-width="2.4" fill="rgba(53,191,255,0.12)" />
+              <polygon points="18,11 26,26 10,26" stroke="#8955FF" stroke-width="1.6" fill="none" />
+            </svg>
+          </div>
+          <div class="sean-id-meta">
+            <div class="sean-id-name">S.E.A.N.</div>
+            <div class="sean-id-online" id="sidebar-online-pill">
+              <span class="dot"></span>
+              <span id="sidebar-online-text">Connecting...</span>
+            </div>
+          </div>
+        </div>
+
+        <nav class="side-nav" aria-label="Sidebar Navigation">
+          <button type="button" class="side-nav-btn active" data-nav="home">
+            <span class="nav-ico">⌂</span><span>Home</span>
+          </button>
+          <button type="button" class="side-nav-btn" data-nav="chat">
+            <span class="nav-ico">💬</span><span>Chat</span>
+          </button>
+          <button type="button" class="side-nav-btn" data-nav="memory">
+            <span class="nav-ico">🗄</span><span>Memory</span>
+          </button>
+          <button type="button" class="side-nav-btn" data-nav="intelligence">
+            <span class="nav-ico">✦</span><span>Intelligence</span>
+          </button>
+          <button type="button" class="side-nav-btn" data-nav="navigation">
+            <span class="nav-ico">❖</span><span>Navigation</span>
+          </button>
+          <button type="button" class="side-nav-btn" data-nav="settings">
+            <span class="nav-ico">⚙</span><span>Settings</span>
+          </button>
+        </nav>
+
+        <div class="system-status-card">
+          <div class="sys-header">
+            <span class="sys-orb" aria-hidden="true"></span>
+            <span>System Status</span>
+          </div>
+          <div class="sys-metric">
+            <div class="sys-row"><span>AI Core</span><strong id="stat-ai-label">Checking</strong></div>
+            <div class="sys-bar"><div class="sys-fill" id="stat-ai-bar" style="width: 35%"></div></div>
+          </div>
+          <div class="sys-metric">
+            <div class="sys-row"><span>Memory</span><strong id="stat-mem-label">0 items</strong></div>
+            <div class="sys-bar"><div class="sys-fill" id="stat-mem-bar" style="width: 20%"></div></div>
+          </div>
+          <div class="sys-metric">
+            <div class="sys-row"><span>Adaptation</span><strong id="stat-adapt-label">0 traits</strong></div>
+            <div class="sys-bar"><div class="sys-fill purple" id="stat-adapt-bar" style="width: 20%"></div></div>
+          </div>
+          <div class="sys-metric">
+            <div class="sys-row"><span>Voice</span><strong id="stat-voice-label">Browser</strong></div>
+            <div class="sys-bar"><div class="sys-fill cyan" id="stat-voice-bar" style="width: 70%"></div></div>
+          </div>
+
+          <div class="waveform-wrap" id="status-waveform" aria-hidden="true">
+            <span></span><span></span><span></span><span></span><span></span><span></span>
+            <span></span><span></span><span></span><span></span><span></span><span></span>
+          </div>
+        </div>
+      </aside>
+
+      <!-- CENTRAL WORKSPACE -->
+      <main class="central-workspace glass-panel" id="central-workspace">
+        <div id="setup-banner" class="banner hidden" role="alert"></div>
+
+        <!-- VIEW: HOME / CHAT SHARED COMPOSER SHELL -->
+        <section id="view-home" class="workspace-view active">
+          <div class="home-stage-header">
+            <div class="holo-title-group">
+              <div class="holo-tri" aria-hidden="true">
+                <svg viewBox="0 0 42 38" fill="none">
+                  <polygon points="21,3 39,34 3,34" stroke="#35BFFF" stroke-width="2.4" fill="rgba(53,191,255,0.08)" />
+                  <polygon points="21,11 31,29 11,29" stroke="#67E8F9" stroke-width="1.4" fill="none" />
+                </svg>
+              </div>
+              <div>
+                <h1 class="holo-sean-title">S.E.A.N<span>.</span></h1>
+                <p class="holo-subtitle">Self-Evolving Adaptive Navigator</p>
+              </div>
+            </div>
+
+            <div class="home-header-actions">
+              <button id="voice-chat-btn" type="button" class="chip-btn" title="Hands-free Voice-to-Voice conversation">🎙 Voice Chat</button>
+              <button id="avatar-mode-btn" type="button" class="chip-btn">🧍 Avatar: Auto</button>
+              <button id="new-chat-btn" type="button" class="chip-btn">+ New Chat</button>
+              <button id="delete-chat-btn" type="button" class="chip-btn chip-danger hidden" title="Delete current conversation">🗑 Delete Chat</button>
+            </div>
+          </div>
+
+          <!-- AVATAR MODE HERO STAGE -->
+          <div id="avatar-mode-pane" class="avatar-mode-pane">
+            <div id="avatar-hero-host" class="avatar-hero-host">
+              <div class="hero-ambient-ring" aria-hidden="true"></div>
+
+              <div id="avatar-stage" class="avatar-stage hero-docked" data-hero="true">
+                <div id="avatar-bubble" class="avatar-bubble hidden"></div>
+                <div
+                  id="avatar-hitbox"
+                  role="button"
+                  tabindex="0"
+                  class="avatar-hitbox"
+                  title="Click, drag, double-click, right-click, or scroll on S.E.A.N."
+                  aria-label="Interact with S.E.A.N. 3D avatar"
+                ></div>
+              </div>
+
+              <div class="hero-greeting-card glass-subpanel" id="hero-greeting-card">
+                <div class="hero-card-top">
+                  <span class="hero-state-pill" id="hero-state-pill">Ready</span>
+                  <button id="hero-copy-btn" type="button" class="micro-btn hidden" title="Copy reply">Copy</button>
+                </div>
+                <div id="hero-reply-text" class="hero-reply-text">
+                  Hey! 👋 Great to see you again. What shall we dive into today — a project, a new idea, or just a good conversation?
+                </div>
+                <div id="hero-plan-slot"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- CHAT MODE EXPANDED CONVERSATION PANE -->
+          <div id="chat-mode-pane" class="chat-mode-pane hidden">
+            <div class="chat-threads-strip">
+              <div class="threads-label">Recent Threads:</div>
+              <ul id="conversation-list" class="conv-strip-list"></ul>
+            </div>
+
+            <div id="chat-log" class="chat-log" aria-live="polite">
+              <div class="empty-state" id="empty-state">
+                <h2>Ready when you are.</h2>
+                <p>Familiar outside, exceptional inside. Ask a question, test an idea, or command S.E.A.N.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- MODE TOGGLE + EXPRESSION BUILDER + PILL COMPOSER -->
+          <div class="home-bottom-dock">
+            <div id="expression-coach-drawer" class="expression-coach-drawer glass-subpanel hidden" aria-label="Emotional Expression Builder">
+              <div class="ec-header">
+                <div class="ec-title-wrap">
+                  <span class="ec-badge">Coach</span>
+                  <strong>Expression Builder</strong>
+                  <small>Situation → Feeling → Reason → Need</small>
+                </div>
+                <div class="ec-presets" role="group" aria-label="Example situations">
+                  <button type="button" class="ec-preset-btn" data-ec-preset="friend">Friend</button>
+                  <button type="button" class="ec-preset-btn" data-ec-preset="school">School</button>
+                  <button type="button" class="ec-preset-btn" data-ec-preset="family">Family</button>
+                  <button type="button" class="ec-preset-btn" data-ec-preset="boundary">Say No</button>
+                  <button id="ec-close-btn" type="button" class="micro-btn" title="Hide Expression Builder">×</button>
+                </div>
+              </div>
+
+              <div class="ec-grid">
+                <label class="ec-field">
+                  <span>1. Situation (what happened)</span>
+                  <input id="ec-situation" type="text" placeholder="e.g. you interrupted me while I was explaining my idea" />
+                </label>
+                <div class="ec-field">
+                  <label for="ec-feeling"><span>2. Feeling</span></label>
+                  <input id="ec-feeling" type="text" placeholder="e.g. frustrated, hurt, overwhelmed" />
+                  <div class="ec-chips" id="ec-feeling-chips">
+                    <button type="button" class="ec-chip" data-feeling="frustrated">frustrated</button>
+                    <button type="button" class="ec-chip" data-feeling="hurt">hurt</button>
+                    <button type="button" class="ec-chip" data-feeling="left out">left out</button>
+                    <button type="button" class="ec-chip" data-feeling="anxious">anxious</button>
+                    <button type="button" class="ec-chip" data-feeling="embarrassed">embarrassed</button>
+                    <button type="button" class="ec-chip" data-feeling="disappointed">disappointed</button>
+                  </div>
+                </div>
+                <label class="ec-field">
+                  <span>3. Reason (why it mattered)</span>
+                  <input id="ec-reason" type="text" placeholder="e.g. I was really excited to share what I built" />
+                </label>
+                <label class="ec-field">
+                  <span>4. Need (respectful request)</span>
+                  <input id="ec-need" type="text" placeholder="e.g. I'd appreciate it if you let me finish next time" />
+                </label>
+              </div>
+
+              <div class="ec-preview-box">
+                <span class="ec-preview-label">Draft:</span>
+                <p id="ec-preview" class="ec-preview-text">Fill any parts above (or click a preset) to assemble a clear message.</p>
+              </div>
+
+              <div class="ec-actions">
+                <button id="ec-clear-btn" type="button" class="micro-btn">Clear</button>
+                <div class="ec-actions-right">
+                  <button id="ec-copy-btn" type="button" class="micro-btn" disabled>📋 Copy Draft</button>
+                  <button id="ec-insert-btn" type="button" class="micro-btn" disabled>✏️ Put in Input</button>
+                  <button id="ec-practice-btn" type="button" class="btn-primary ec-practice-btn" disabled>🎭 Practice with S.E.A.N.</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="dock-controls-row">
+              <div class="mode-switch-pill" role="tablist" aria-label="Workspace Interaction Mode">
+                <button id="mode-avatar-btn" type="button" class="mode-seg active" data-mode="avatar">👤 Avatar Mode</button>
+                <button id="mode-chat-btn" type="button" class="mode-seg" data-mode="chat">💬 Chat Mode</button>
+              </div>
+              <button id="mode-coach-toggle-btn" type="button" class="coach-dock-btn" title="Open Situation → Feeling → Reason → Need builder">
+                🧩 Expression Builder
+              </button>
+            </div>
+
+            <div id="attachment-preview" class="attachment-preview hidden">
+              <span id="attachment-name"></span>
+              <button id="attachment-clear-btn" type="button" class="micro-btn" title="Remove attachment">×</button>
+            </div>
+
+            <form id="chat-form" class="mirror-composer">
+              <button id="mic-btn" type="button" class="composer-circle-btn" title="Voice input (Speech-to-Text)">🎤</button>
+              <textarea
+                id="message-input"
+                rows="1"
+                placeholder="Message S.E.A.N...."
+              ></textarea>
+              <input id="file-attach-input" type="file" class="hidden" accept="image/*,application/pdf,audio/*,.txt,.md,.py,.json,.csv,.html,.css,.js,.yaml,.yml,.toml,.log,.xml" />
+              <button id="attach-btn" type="button" class="composer-icon-btn" title="Attach image, PDF, audio, or code/text file">📎</button>
+              <button id="send-btn" type="submit" class="composer-send-btn" title="Send message">➤</button>
+            </form>
+          </div>
+        </section>
+
+        <!-- VIEW: MEMORY WORKSPACE -->
+        <section id="view-memory" class="workspace-view hidden">
+          <div class="section-header">
+            <div>
+              <h2>Memory &amp; Identity Store</h2>
+              <p class="section-sub">Backed by local SQLite (`data/sean.db`) with FTS5 + semantic hybrid retrieval.</p>
+            </div>
+            <div class="tabs">
+              <button type="button" class="tab-btn active" data-tab="memories">Memories</button>
+              <button type="button" class="tab-btn" data-tab="profile">Profile (7 Domains)</button>
+              <button type="button" class="tab-btn" data-tab="boundaries">Boundaries</button>
+            </div>
+          </div>
+
+          <div id="tab-memories" class="tab-panel">
+            <form id="memory-search-form" class="inline-form">
+              <input id="memory-search-input" type="text" placeholder="Search stored memories..." />
+              <button type="submit" class="btn-secondary">Search</button>
+              <button id="memory-reset-btn" type="button" class="btn-secondary">Show All</button>
+            </form>
+            <form id="memory-add-form" class="glass-card stack-form">
+              <input id="memory-content-input" type="text" placeholder="Add a fact, goal, or preference to remember..." required />
+              <div class="inline-form">
+                <input id="memory-category-input" type="text" value="general" placeholder="Category (e.g. learning, project)" />
+                <button type="submit" class="btn-primary">Save Memory</button>
+              </div>
+            </form>
+            <ul id="memory-list" class="item-grid"></ul>
+          </div>
+
+          <div id="tab-profile" class="tab-panel hidden">
+            <form id="profile-add-form" class="glass-card stack-form">
+              <div class="inline-form wrap">
+                <select id="profile-domain-input">
+                  <option value="communication">communication</option>
+                  <option value="vocabulary">vocabulary</option>
+                  <option value="reasoning_expression">reasoning_expression</option>
+                  <option value="emotional_expression">emotional_expression</option>
+                  <option value="humour">humour</option>
+                  <option value="learning">learning</option>
+                  <option value="project_context">project_context</option>
+                </select>
+                <input id="profile-key-input" type="text" placeholder="Trait key (e.g. tone)" required />
+                <input id="profile-value-input" type="text" placeholder="Value (e.g. direct and curious)" required />
+                <select id="profile-confidence-input">
+                  <option value="explicitly_confirmed">explicitly_confirmed</option>
+                  <option value="strongly_observed">strongly_observed</option>
+                  <option value="tentatively_inferred">tentatively_inferred</option>
+                </select>
+                <button type="submit" class="btn-primary">Save Trait</button>
+              </div>
+            </form>
+            <div id="profile-list" class="profile-domains-wrap"></div>
+          </div>
+
+          <div id="tab-boundaries" class="tab-panel hidden">
+            <form id="boundary-add-form" class="glass-card stack-form">
+              <div class="inline-form wrap">
+                <input id="boundary-name-input" type="text" placeholder="Project / context name" required />
+                <input id="boundary-reason-input" type="text" placeholder="Exclusion or privacy preference reason" required />
+                <button type="submit" class="btn-primary">Add Boundary</button>
+              </div>
+            </form>
+            <ul id="boundary-list" class="item-grid"></ul>
+          </div>
+        </section>
+
+        <!-- VIEW: INTELLIGENCE WORKSPACE -->
+        <section id="view-intelligence" class="workspace-view hidden">
+          <div class="section-header">
+            <div>
+              <h2>Intelligence &amp; Adaptation</h2>
+              <p class="section-sub">Real reasoning pipeline, learned behavioral rules, tools, and honest capability status.</p>
+            </div>
+          </div>
+
+          <div class="intel-grid">
+            <div class="glass-card">
+              <h3>Capability Status</h3>
+              <ul id="intel-capabilities-list" class="status-list"></ul>
+            </div>
+
+            <div class="glass-card">
+              <h3>Feedback &amp; Behavioral Rules</h3>
+              <p class="item-meta">Rules created from your explicit corrections (👍/👎 in chat). Approve, disable, or delete anytime.</p>
+              <ul id="rule-list" class="item-list compact-scroll"></ul>
+            </div>
+
+            <div class="glass-card">
+              <h3>Registered Tools (`ToolRegistry`)</h3>
+              <ul id="intel-tools-list" class="item-list"></ul>
+            </div>
+
+            <div class="glass-card">
+              <h3>Recent Feedback Log</h3>
+              <ul id="intel-feedback-list" class="item-list"></ul>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: NAVIGATION WORKSPACE -->
+        <section id="view-navigation" class="workspace-view hidden">
+          <div class="section-header">
+            <div>
+              <h2>Navigation &amp; Task Planner</h2>
+              <p class="section-sub">Live and recent multi-step `TaskNavigator` executions, connected tools, and active boundaries.</p>
+            </div>
+          </div>
+
+          <div class="intel-grid">
+            <div class="glass-card stack-form">
+              <h3>Persistent Projects &amp; Goals</h3>
+              <form id="projects-add-form" class="inline-form wrap">
+                <input id="project-title-input" type="text" placeholder="Project title (e.g. Science Fair)" required />
+                <input id="project-desc-input" type="text" placeholder="Short goal / description" />
+                <button type="submit" class="btn-primary">Add Project</button>
+              </form>
+              <ul id="projects-list" class="item-list compact-scroll"></ul>
+            </div>
+
+            <div class="glass-card stack-form">
+              <h3>Action Tasks</h3>
+              <form id="tasks-add-form" class="inline-form wrap">
+                <input id="task-title-input" type="text" placeholder="Next concrete step..." required />
+                <select id="task-project-select">
+                  <option value="">(No project)</option>
+                </select>
+                <button type="submit" class="btn-primary">Add Task</button>
+              </form>
+              <ul id="tasks-list" class="item-list compact-scroll"></ul>
+            </div>
+
+            <div class="glass-card">
+              <h3>Ongoing &amp; Last Task Plan</h3>
+              <div id="nav-plan-detail" class="item-meta">No multi-step plan executed yet in this session. Ask S.E.A.N. to research + compute something to see live steps here.</div>
+            </div>
+
+            <div class="glass-card">
+              <h3>Tool Connections</h3>
+              <ul id="nav-tools-list" class="item-list"></ul>
+            </div>
+
+            <div class="glass-card">
+              <h3>Project Context &amp; Exclusions</h3>
+              <ul id="nav-boundaries-list" class="item-list"></ul>
+            </div>
+
+            <div class="glass-card">
+              <h3>Recent Conversations</h3>
+              <ul id="nav-convs-list" class="item-list"></ul>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: SETTINGS WORKSPACE -->
+        <section id="view-settings" class="workspace-view hidden">
+          <div class="section-header">
+            <div>
+              <h2>Workspace Settings</h2>
+              <p class="section-sub">Configure voice, avatar, theme glow, optional weather city, and inspect model readiness.</p>
+            </div>
+          </div>
+
+          <div class="intel-grid">
+            <div class="glass-card stack-form">
+              <h3>Voice Output &amp; Custom Piper</h3>
+              <div id="voice-engine-status" class="item-meta">Checking voice engine...</div>
+              <label class="field-label" for="voice-select">Browser Fallback Voice</label>
+              <select id="voice-select"></select>
+              <label class="field-label" for="voice-rate-input">
+                Playback Speed: <span id="voice-rate-label">1.00x</span>
+              </label>
+              <input id="voice-rate-input" type="range" min="0.8" max="1.5" step="0.05" value="1.0" />
+              <div class="inline-form">
+                <button id="voice-test-btn" type="button" class="btn-primary">Test Voice</button>
+                <button id="voice-dataset-btn" type="button" class="btn-secondary">Prepare 120-Prompt Dataset</button>
+              </div>
+              <div id="voice-dataset-status" class="item-meta"></div>
+            </div>
+
+            <div class="glass-card stack-form">
+              <h3>3D Avatar &amp; Customizer</h3>
+              <p class="item-meta">Customize appearance colors, switch between custom GLB and Stylized Boy, or upload your own <code>.glb</code> character.</p>
+              <form id="avatar-customizer-form" class="stack-form">
+                <label class="field-label" for="avatar-model-mode-select">Avatar Mode</label>
+                <select id="avatar-model-mode-select">
+                  <option value="auto">Auto (Custom GLB if present, else Stylized)</option>
+                  <option value="stylized">Stylized 3D Boy (Custom Colors)</option>
+                  <option value="custom">Custom GLB Model</option>
+                </select>
+                <div class="inline-form wrap">
+                  <label class="field-label">Top <input id="avatar-hoodie-top" type="color" value="#facc15" /></label>
+                  <label class="field-label">Bottom <input id="avatar-hoodie-bottom" type="color" value="#2563eb" /></label>
+                  <label class="field-label">Pants <input id="avatar-pants" type="color" value="#111827" /></label>
+                  <label class="field-label">Skin <input id="avatar-skin" type="color" value="#eab696" /></label>
+                  <label class="field-label">Hair <input id="avatar-hair" type="color" value="#1f1b18" /></label>
+                </div>
+                <div class="inline-form wrap">
+                  <button type="submit" class="btn-primary">Apply Appearance</button>
+                  <button id="avatar-glb-upload-btn" type="button" class="btn-secondary">Upload .glb</button>
+                  <input id="avatar-glb-upload-input" type="file" class="hidden" accept=".glb" />
+                  <button id="avatar-reset-btn" type="button" class="btn-secondary">Reset Default</button>
+                </div>
+                <div id="avatar-customizer-status" class="item-meta"></div>
+              </form>
+              <div class="inline-form wrap">
+                <button type="button" class="btn-secondary avatar-quick-cmd" data-cmd="wave">Wave</button>
+                <button type="button" class="btn-secondary avatar-quick-cmd" data-cmd="jump">Jump</button>
+                <button type="button" class="btn-secondary avatar-quick-cmd" data-cmd="spin">Spin</button>
+                <button type="button" class="btn-secondary avatar-quick-cmd" data-cmd="dance">Dance</button>
+                <button type="button" class="btn-secondary avatar-quick-cmd" data-cmd="celebrate">Celebrate</button>
+                <button type="button" class="btn-secondary avatar-quick-cmd" data-cmd="backflip">Backflip</button>
+                <button type="button" class="btn-secondary avatar-quick-cmd" data-cmd="swim_pool">Swim Pool</button>
+                <button type="button" class="btn-secondary avatar-quick-cmd" data-cmd="teach_board">Teach Board</button>
+                <button type="button" class="btn-secondary avatar-quick-cmd" data-cmd="show_code">Show Code</button>
+                <button type="button" class="btn-secondary avatar-quick-cmd" data-cmd="science_lab">Science Lab</button>
+                <button type="button" class="btn-secondary avatar-quick-cmd" data-cmd="rocket_launch">Rocket</button>
+                <button id="therapist-preview-btn" type="button" class="btn-secondary">🎩 Therapist Mode: Off</button>
+              </div>
+            </div>
+
+            <div class="glass-card stack-form">
+              <h3>Appearance &amp; Optional Weather</h3>
+              <label class="field-label" for="glow-intensity-select">Holographic Glow</label>
+              <select id="glow-intensity-select">
+                <option value="balanced">Balanced (Recommended)</option>
+                <option value="subtle">Subtle / Low Contrast</option>
+                <option value="vivid">Vivid Neon</option>
+              </select>
+              <form id="weather-city-form" class="stack-form">
+                <label class="field-label" for="weather-city-input">Real Weather City (via Open-Meteo, leave blank to hide)</label>
+                <div class="inline-form">
+                  <input id="weather-city-input" type="text" placeholder="e.g. Bengaluru or London" />
+                  <button type="submit" class="btn-secondary">Save</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="glass-card stack-form">
+              <h3>AI Model &amp; Privacy</h3>
+              <div id="settings-model-info" class="item-meta">Loading provider status...</div>
+              <p class="item-meta">
+                API keys stay strictly server-side in <code>.env</code> (or only inside this device's local browser storage in Standalone iPad Mode).
+              </p>
+
+              <div id="standalone-key-panel" class="stack-form hidden">
+                <label class="field-label" for="standalone-api-key-input">Standalone Device Gemini API Key (stored only on this iPad/device)</label>
+                <div class="inline-form">
+                  <input id="standalone-api-key-input" type="password" placeholder="AIza..." autocomplete="off" />
+                  <button id="standalone-key-save-btn" type="button" class="btn-primary">Save Key</button>
+                  <button id="standalone-key-clear-btn" type="button" class="btn-secondary">Clear</button>
+                </div>
+                <label class="field-label" for="standalone-model-select">Gemini Model</label>
+                <select id="standalone-model-select">
+                  <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Recommended)</option>
+                  <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite</option>
+                  <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+                </select>
+                <div class="inline-form wrap">
+                  <button id="standalone-export-btn" type="button" class="btn-secondary">Export Device Backup (.json)</button>
+                  <button id="standalone-import-btn" type="button" class="btn-secondary">Import Backup (.json)</button>
+                  <input id="standalone-import-input" type="file" class="hidden" accept=".json" />
+                </div>
+                <div id="standalone-status-msg" class="item-meta"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <!-- RIGHT CONTEXTUAL INFORMATION PANEL -->
+      <aside class="right-panel glass-panel" id="right-panel">
+        <div class="clock-weather-card">
+          <div>
+            <div class="clock-time" id="mirror-clock">--:--</div>
+            <div class="clock-date" id="mirror-date">Loading date...</div>
+          </div>
+          <div id="weather-widget" class="weather-widget hidden">
+            <span class="weather-icon" id="weather-icon">⛅</span>
+            <div>
+              <strong id="weather-temp">--°C</strong>
+              <small id="weather-city-label"></small>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel-block">
+          <div class="block-title"><span>⚡</span> Quick Actions</div>
+          <div class="quick-actions-grid">
+            <button type="button" class="qa-tile" data-qa="new_chat"><span>💬</span><small>New Chat</small></button>
+            <button type="button" class="qa-tile" data-qa="add_memory"><span>🗄</span><small>Add Memory</small></button>
+            <button type="button" class="qa-tile" data-qa="start_project"><span>🚀</span><small>Start Project</small></button>
+            <button type="button" class="qa-tile" data-qa="learn"><span>📖</span><small>Learn Something</small></button>
+            <button type="button" class="qa-tile" data-qa="creative"><span>🎨</span><small>Creative Mode</small></button>
+            <button type="button" class="qa-tile" data-qa="relax"><span>☕</span><small>Relax &amp; Talk</small></button>
+          </div>
+        </div>
+
+        <div class="panel-block">
+          <div class="block-head">
+            <div class="block-title"><span>◈</span> Ongoing</div>
+            <span class="pill-count" id="ongoing-badge">Idle</span>
+          </div>
+          <div id="right-ongoing-list" class="ongoing-list">
+            <div class="ongoing-empty">No active background task. Ask S.E.A.N. a multi-step task or click a Quick Action.</div>
+          </div>
+        </div>
+
+        <div class="panel-block grow">
+          <div class="block-title"><span>◔</span> Recent Activity</div>
+          <ul id="right-activity-list" class="recent-activity-list"></ul>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <script src="/static/vendor/three.min.js" defer></script>
+  <script src="/static/vendor/GLTFLoader.js" defer></script>
+  <script src="/static/standalone_api.js?v=4" defer></script>
+  <script src="/static/avatar.js?v=15" defer></script>
+  <script src="/static/app.js?v=15" defer></script>
+</body>
+</html>
