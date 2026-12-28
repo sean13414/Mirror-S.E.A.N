@@ -17,6 +17,7 @@ from interfaces.desktop.mirror_launcher import (
     SingleInstanceGuard,
     pick_available_port,
     run_self_check,
+    unblock_bundle_zone_identifiers,
 )
 
 
@@ -147,3 +148,21 @@ def test_build_windows_zip_safety_denylist_helper(tmp_path: Path) -> None:
     # Check nested metadata sanity doesn't break clean pass
     (pkg_dir / "_internal" / "manifest.json").write_text(json.dumps({"ok": True}), encoding="utf-8")
     assert_clean_package_tree(pkg_dir)
+
+
+def test_unblock_zone_identifier_clears_motw_on_binaries(tmp_path: Path) -> None:
+    dll = tmp_path / "pythonnet" / "runtime" / "Python.Runtime.dll"
+    dll.parent.mkdir(parents=True)
+    dll.write_bytes(b"MZ_dummy_binary")
+    note = tmp_path / "notes.txt"
+    note.write_text("leave non-binary alone", encoding="utf-8")
+
+    if sys.platform == "win32":
+        with open(f"{dll}:Zone.Identifier", "w", encoding="ascii") as fp:
+            fp.write("[ZoneTransfer]\r\nZoneId=3\r\n")
+        assert Path(f"{dll}:Zone.Identifier").exists() is True
+        removed = unblock_bundle_zone_identifiers(tmp_path)
+        assert removed == 1
+        assert Path(f"{dll}:Zone.Identifier").exists() is False
+    else:
+        assert unblock_bundle_zone_identifiers(tmp_path) == 0

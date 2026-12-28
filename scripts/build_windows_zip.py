@@ -6,6 +6,7 @@ Usage:
 
 from __future__ import annotations
 
+import argparse
 import shutil
 import subprocess
 import sys
@@ -129,7 +130,7 @@ def assert_clean_zip_archive(zip_path: Path) -> None:
                 raise RuntimeError(f"Personal audio WAV blocked inside ZIP: {norm}")
 
 
-def build_windows_zip(*, clean: bool = True) -> Path:
+def build_windows_zip(*, clean: bool = True, output_zip: Path | None = None) -> Path:
     """Run PyInstaller `--onedir`, sanitize tree, and bundle `MIRROR-1.0-Windows.zip`."""
     if not SPEC_PATH.is_file():
         raise FileNotFoundError(f"PyInstaller spec not found: {SPEC_PATH}")
@@ -141,7 +142,7 @@ def build_windows_zip(*, clean: bool = True) -> Path:
         shutil.rmtree(PACKAGE_DIR)
     if clean and WORK_DIR.exists():
         shutil.rmtree(WORK_DIR)
-    if ZIP_PATH.exists():
+    if output_zip is None and ZIP_PATH.exists():
         ZIP_PATH.unlink()
 
     cmd = [
@@ -170,22 +171,38 @@ def build_windows_zip(*, clean: bool = True) -> Path:
     if overlay_bundled.exists():
         overlay_bundled.unlink()
 
+    (PACKAGE_DIR / "MIRROR.exe.config").write_text(
+        '<?xml version="1.0" encoding="utf-8" ?>\n'
+        "<configuration>\n"
+        "  <runtime>\n"
+        '    <loadFromRemoteSources enabled="true" />\n'
+        "  </runtime>\n"
+        "</configuration>\n",
+        encoding="utf-8",
+    )
     shutil.copy2(ENV_EXAMPLE_PATH, PACKAGE_DIR / ".env.example")
     (PACKAGE_DIR / "README.txt").write_text(README_TEXT, encoding="utf-8")
 
     assert_clean_package_tree(PACKAGE_DIR)
 
-    with zipfile.ZipFile(ZIP_PATH, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
+    target_zip = output_zip or ZIP_PATH
+    if target_zip.exists():
+        target_zip.unlink()
+
+    with zipfile.ZipFile(target_zip, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
         for file_path in sorted(PACKAGE_DIR.rglob("*")):
             if file_path.is_file():
                 arcname = Path(PACKAGE_DIR.name) / file_path.relative_to(PACKAGE_DIR)
                 zf.write(file_path, arcname.as_posix())
 
-    assert_clean_zip_archive(ZIP_PATH)
-    return ZIP_PATH
+    assert_clean_zip_archive(target_zip)
+    return target_zip
 
 
 if __name__ == "__main__":
-    out = build_windows_zip(clean=True)
+    parser = argparse.ArgumentParser(description="Build MIRROR Windows ZIP release")
+    parser.add_argument("--output", type=Path, default=None, help="Optional candidate ZIP path")
+    parsed = parser.parse_args()
+    out = build_windows_zip(clean=True, output_zip=parsed.output)
     size_mb = out.stat().st_size / (1024 * 1024)
     print(f"Built verified Windows release archive: {out} ({size_mb:.1f} MB)")
