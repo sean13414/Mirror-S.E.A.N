@@ -28,6 +28,20 @@ AvatarActionName = Literal[
     "idea_bulb",
     "music_vibe",
     "coffee_break",
+    "roll",
+    "pushup",
+    "cartwheel",
+    "moonwalk",
+    "kick",
+    "clap",
+    "salute",
+    "kneel",
+    "dab",
+    "lie_down",
+    "crouch",
+    "guitar_play",
+    "piano_play",
+    "custom",
 ]
 
 
@@ -93,11 +107,44 @@ _FILLER_WORDS = frozenset(
         "out",
         "open",
         "some",
+        "ground",
+        "floor",
+        "bed",
+        "room",
+        "over",
+        "right",
+        "left",
+        "like",
     }
 )
 
 _ACTION_PATTERNS: tuple[tuple[AvatarActionName, re.Pattern[str], float], ...] = (
-    ("backflip", re.compile(r"\b(backflip|back flip|flip)\b", re.IGNORECASE), 1.8),
+    ("backflip", re.compile(r"\b(backflip|back flip|flip|somersault)\b", re.IGNORECASE), 1.8),
+    ("cartwheel", re.compile(r"\b(cartwheel|cart wheel)\b", re.IGNORECASE), 2.2),
+    (
+        "roll",
+        re.compile(
+            r"\b(roll(?:ing)?(?:\s+around)?(?:\s+on\s+(?:the\s+)?(?:ground|floor))?"
+            r"|roll\s+over|barrel\s+roll)\b",
+            re.IGNORECASE,
+        ),
+        3.4,
+    ),
+    ("pushup", re.compile(r"\b(push[\s-]?ups?|plank)\b", re.IGNORECASE), 4.0),
+    ("moonwalk", re.compile(r"\b(moonwalk|moon walk|slide back)\b", re.IGNORECASE), 3.2),
+    ("kick", re.compile(r"\b(kick|high kick|karate|punch|shadow\s*box)\b", re.IGNORECASE), 1.8),
+    ("clap", re.compile(r"\b(clap|applaud|high\s*five)\b", re.IGNORECASE), 2.2),
+    ("salute", re.compile(r"\b(salute)\b", re.IGNORECASE), 2.2),
+    ("kneel", re.compile(r"\b(kneel|take a knee)\b", re.IGNORECASE), 3.0),
+    ("dab", re.compile(r"\b(dab)\b", re.IGNORECASE), 2.0),
+    ("lie_down", re.compile(r"\b(lie\s+down|lay\s+down)\b", re.IGNORECASE), 4.5),
+    ("crouch", re.compile(r"\b(crouch|duck|squat)\b", re.IGNORECASE), 2.4),
+    (
+        "guitar_play",
+        re.compile(r"\b(play\s+(?:the\s+)?guitar|air\s+guitar|strum)\b", re.IGNORECASE),
+        4.2,
+    ),
+    ("piano_play", re.compile(r"\b(play\s+(?:the\s+)?piano|play\s+keys)\b", re.IGNORECASE), 4.2),
     ("jump", re.compile(r"\b(jump|hop|leap)\b", re.IGNORECASE), 1.5),
     ("wave", re.compile(r"\b(wave|greet)\b", re.IGNORECASE), 2.2),
     ("dance", re.compile(r"\b(dance|boogie|groove|vibe)\b", re.IGNORECASE), 3.6),
@@ -105,13 +152,17 @@ _ACTION_PATTERNS: tuple[tuple[AvatarActionName, re.Pattern[str], float], ...] = 
     ("celebrate", re.compile(r"\b(celebrate|cheer|hooray|victory)\b", re.IGNORECASE), 2.6),
     ("bow", re.compile(r"\b(bow|take a bow)\b", re.IGNORECASE), 2.2),
     ("stretch", re.compile(r"\b(stretch|yawn)\b", re.IGNORECASE), 2.4),
-    ("work_laptop", re.compile(r"\b(code|laptop|type|work on laptop)\b", re.IGNORECASE), 8.0),
+    (
+        "work_laptop",
+        re.compile(r"\b(code|laptop|type|work on laptop|get (?:your )?laptop)\b", re.IGNORECASE),
+        8.0,
+    ),
     ("read_book", re.compile(r"\b(read|study|book)\b", re.IGNORECASE), 8.0),
     ("sleep", re.compile(r"\b(sleep|nap|rest)\b", re.IGNORECASE), 6.0),
-    ("sit", re.compile(r"\b(sit|sit down|chair)\b", re.IGNORECASE), 6.0),
+    ("sit", re.compile(r"\b(sit|sit down|chair|bed)\b", re.IGNORECASE), 6.0),
     ("stand", re.compile(r"\b(stand|stand up|get up)\b", re.IGNORECASE), 2.0),
     ("walk", re.compile(r"\b(walk|stroll|roam|pace)\b", re.IGNORECASE), 5.0),
-    ("swim_pool", re.compile(r"\b(swim|swimming pool|dive)\b", re.IGNORECASE), 7.5),
+    ("swim_pool", re.compile(r"\b(swim|swimming pool|pool|dive)\b", re.IGNORECASE), 7.5),
 )
 
 _ACTION_CONFIRMATIONS: dict[AvatarActionName, str] = {
@@ -120,13 +171,13 @@ _ACTION_CONFIRMATIONS: dict[AvatarActionName, str] = {
     "dance": "Dancing!",
     "spin": "Spinning around!",
     "backflip": "Watch this backflip!",
-    "sit": "Pulling up my chair.",
+    "sit": "Sitting down on the bed.",
     "stand": "Standing back up!",
-    "walk": "Going for a walk.",
+    "walk": "Walking over.",
     "stretch": "Nice stretch!",
     "bow": "At your service.",
     "celebrate": "Woohoo!",
-    "work_laptop": "Opening my laptop to work.",
+    "work_laptop": "Grabbing my laptop from the desk!",
     "read_book": "Opening my book to study.",
     "sleep": "Bzzz..",
     "swim_pool": "Cannonball! Jumping into the pool!",
@@ -137,7 +188,157 @@ _ACTION_CONFIRMATIONS: dict[AvatarActionName, str] = {
     "idea_bulb": "Ooh, I've got an idea!",
     "music_vibe": "Turning on the beats!",
     "coffee_break": "Taking a cozy break!",
+    "roll": "Rolling on the floor!",
+    "pushup": "Dropping for push-ups!",
+    "cartwheel": "Here goes a cartwheel!",
+    "moonwalk": "Check out this moonwalk!",
+    "kick": "Hi-yah!",
+    "clap": "Clapping for that!",
+    "salute": "Aye, captain!",
+    "kneel": "Taking a knee.",
+    "dab": "Dab!",
+    "lie_down": "Chilling on the floor for a sec.",
+    "crouch": "Crouching down!",
+    "guitar_play": "Jamming on the guitar!",
+    "piano_play": "Playing a quick tune on the keys!",
+    "custom": "Doing it right now!",
 }
+
+_NON_ACTION_IMPERATIVE_RE = re.compile(
+    r"\b(read\s+\S+\.\w+|write|edit|create|delete|search|find|check|fix|debug|"
+    r"explain|summarize|translate|calculate|solve|list|show\s+me\s+(?:the|a)\s+(?:code|file|bug|error))\b",
+    re.IGNORECASE,
+)
+
+_EXPLICIT_PHYSICAL_CUE_RE = re.compile(
+    r"^\s*(?:please\s+|hey\s+sean\s+|sean\s+|can you\s+|could you\s+)?"
+    r"(?:do\s+a\s+|do\s+the\s+|do\s+some\s+|perform\s+|pretend\s+to\s+|act\s+like\s+|"
+    r"move\s+like\s+|drop\s+and\s+)",
+    re.IGNORECASE,
+)
+
+
+def build_custom_motion_payload(phrase: str) -> dict[str, Any]:
+    """Derive procedural 3D animation parameters for arbitrary physical action descriptions."""
+    lower = phrase.lower()
+    motion: dict[str, Any] = {
+        "posture": "standing",
+        "spin_axis": "none",
+        "spin_turns": 0.0,
+        "arm_mode": "wave_both",
+        "leg_mode": "march",
+        "bob_amp": 0.12,
+        "bob_freq": 6.0,
+        "travel_x": 0.0,
+        "head_mode": "bob",
+    }
+    if any(w in lower for w in ("roll", "barrel", "worm", "log", "tumble")):
+        motion.update(
+            posture="lying",
+            spin_axis="z",
+            spin_turns=2.0,
+            arm_mode="tucked",
+            leg_mode="tucked",
+            bob_amp=0.04,
+            travel_x=0.55,
+        )
+    elif any(w in lower for w in ("handstand", "headstand", "upside down")):
+        motion.update(
+            posture="upside_down",
+            arm_mode="overhead_brace",
+            leg_mode="split",
+            bob_amp=0.06,
+        )
+    elif any(w in lower for w in ("fly", "superman", "float", "hover", "levitate", "soar")):
+        motion.update(
+            posture="flying",
+            arm_mode="reach_forward",
+            leg_mode="trail",
+            bob_amp=0.22,
+            bob_freq=3.2,
+        )
+    elif any(w in lower for w in ("crawl", "sneak", "creep")):
+        motion.update(
+            posture="crouch",
+            arm_mode="march",
+            leg_mode="march",
+            bob_amp=0.05,
+            travel_x=0.45,
+        )
+    elif any(w in lower for w in ("pushup", "push-up", "plank")):
+        motion.update(
+            posture="lying",
+            arm_mode="pushup",
+            leg_mode="straight",
+            bob_amp=0.1,
+            bob_freq=4.5,
+        )
+    elif any(
+        w in lower
+        for w in ("squat", "crouch", "duck", "sit-up", "workout", "exercise", "jumping jack")
+    ):
+        motion.update(
+            posture="standing",
+            arm_mode="cheer_pump",
+            leg_mode="squat",
+            bob_amp=0.2,
+            bob_freq=6.5,
+        )
+    elif any(w in lower for w in ("spin", "twirl", "tornado", "helicopter")):
+        motion.update(
+            posture="standing",
+            spin_axis="y",
+            spin_turns=3.0,
+            arm_mode="t_pose",
+            leg_mode="straight",
+        )
+    elif any(w in lower for w in ("shiver", "shake", "freeze", "cold", "vibrate")):
+        motion.update(
+            posture="crouch",
+            arm_mode="hug_self",
+            leg_mode="straight",
+            bob_amp=0.03,
+            bob_freq=22.0,
+        )
+    elif any(w in lower for w in ("dodge", "matrix", "duck", "bend")):
+        motion.update(
+            posture="lean_back",
+            arm_mode="balance",
+            leg_mode="squat",
+            bob_amp=0.08,
+        )
+    elif any(w in lower for w in ("flex", "muscle", "pose", "hero", "victory")):
+        motion.update(
+            posture="standing",
+            arm_mode="flex",
+            leg_mode="wide",
+            bob_amp=0.05,
+        )
+    elif any(w in lower for w in ("cry", "sob", "sad", "pout", "tantrum")):
+        motion.update(
+            posture="crouch",
+            arm_mode="cover_face",
+            leg_mode="stomp",
+            bob_amp=0.08,
+            bob_freq=8.0,
+        )
+    elif any(w in lower for w in ("laugh", "giggle", "rofl")):
+        motion.update(
+            posture="lean_back",
+            arm_mode="hold_belly",
+            leg_mode="march",
+            bob_amp=0.14,
+            bob_freq=10.0,
+        )
+    elif any(w in lower for w in ("chicken", "bird", "flap", "penguin", "wing")):
+        motion.update(
+            posture="standing",
+            arm_mode="flap_wings",
+            leg_mode="march",
+            bob_amp=0.1,
+            bob_freq=9.0,
+        )
+    return {"label": _clip_line(phrase, 40), "motion": motion}
 
 _FENCED_CODE_RE = re.compile(r"```([a-zA-Z0-9_+-]*)\n([\s\S]*?)```")
 _INLINE_CODE_RE = re.compile(r"`([^`\n]{4,})`")
@@ -260,6 +461,19 @@ def parse_direct_avatar_commands(text: str) -> tuple[list[AvatarCommand], bool]:
             spans.append(hit.span())
 
     if not matched:
+        if (
+            _EXPLICIT_PHYSICAL_CUE_RE.match(cleaned)
+            and not _NON_ACTION_IMPERATIVE_RE.search(cleaned)
+        ):
+            payload = build_custom_motion_payload(cleaned)
+            return [
+                AvatarCommand(
+                    action="custom",
+                    say=spoken_text,
+                    duration_seconds=3.4,
+                    payload=payload,
+                )
+            ], True
         return [], False
 
     matched.sort(key=lambda item: item[0])
@@ -285,6 +499,8 @@ def format_avatar_command_reply(commands: list[AvatarCommand]) -> str:
         if cmd.say:
             return cmd.say
     if len(commands) == 1:
+        if commands[0].action == "custom" and commands[0].payload.get("label"):
+            return f"On it — {commands[0].payload['label']}!"
         return _ACTION_CONFIRMATIONS[commands[0].action]
     names = ", ".join(cmd.action.replace("_", " ") for cmd in commands)
     return f"Got it — {names}!"

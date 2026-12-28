@@ -12,6 +12,7 @@ from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from config.paths import get_app_dir, get_static_dir, is_frozen
 from config.settings import Settings, get_settings
 from sean_core.avatar import AvatarAppearance, default_sean_avatar_config
 from sean_core.evolution import FeedbackOutcome, ReflectionEngine
@@ -32,6 +33,7 @@ from sean_core.memory import (
     MemoryItem,
     MemoryRetriever,
     MemoryStore,
+    MusicGoalItem,
     ProfileDomain,
     ProfileTrait,
     ProjectItem,
@@ -43,6 +45,24 @@ from sean_core.memory import (
     TaskItem,
     TraitSource,
     create_embedding_provider,
+)
+from sean_core.music import (
+    INSTRUMENT_OVERVIEW,
+    AudioAttemptSummary,
+    AudioEvaluationResult,
+    CombinedAttemptFeedback,
+    CombinedAttemptRequest,
+    InstrumentKind,
+    MusicTeachResponse,
+    SkillLevel,
+    VisualAttemptSummary,
+    VisualEvaluationResult,
+    evaluate_audio_attempt,
+    evaluate_combined_attempt,
+    evaluate_visual_attempt,
+    generate_teaching_line,
+    get_lesson,
+    list_lessons,
 )
 from sean_core.orchestrator import SeanOrchestrator
 from sean_core.tools import ToolRegistry, create_default_registry
@@ -57,8 +77,8 @@ from sean_core.voice import (
     prepare_speech_payload,
 )
 
-STATIC_DIR = Path(__file__).resolve().parent / "static"
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
+STATIC_DIR = get_static_dir()
+PROJECT_ROOT = get_app_dir()
 
 
 class ChatRequest(BaseModel):
@@ -201,6 +221,17 @@ class UpdateTaskRequest(BaseModel):
 class AvatarUploadRequest(BaseModel):
     filename: str = Field(min_length=1, max_length=255)
     data_base64: str = Field(min_length=8, max_length=25_000_000)
+
+
+class CreateMusicGoalRequest(BaseModel):
+    instrument: InstrumentKind
+    goal_text: str = Field(min_length=1)
+    target_date: str | None = None
+
+
+class UpdateMusicGoalRequest(BaseModel):
+    goal_text: str | None = None
+    done: bool | None = None
 
 
 def _active_model_name(settings: Settings) -> str:
@@ -761,13 +792,16 @@ def create_app(
         if cfg.model_mode == "stylized":
             return None
         custom_glb = _avatar_dir() / "custom.glb"
-        default_glb = _avatar_dir() / "sean.glb"
+        user_default_glb = _avatar_dir() / "sean.glb"
+        bundled_default_glb = STATIC_DIR / "models" / "sean.glb"
         if custom_glb.exists() and custom_glb.is_file():
             return custom_glb
-        if cfg.model_mode != "custom" and default_glb.exists() and default_glb.is_file():
-            return default_glb
-        if default_glb.exists() and default_glb.is_file():
-            return default_glb
+        if cfg.model_mode != "custom" and user_default_glb.exists() and user_default_glb.is_file():
+            return user_default_glb
+        if user_default_glb.exists() and user_default_glb.is_file():
+            return user_default_glb
+        if is_frozen() and bundled_default_glb.exists() and bundled_default_glb.is_file():
+            return bundled_default_glb
         return None
 
     @app.get("/api/system/overview")
@@ -929,11 +963,15 @@ def create_app(
         cfg = _load_avatar_config()
         active_glb = _active_glb_path(cfg)
         exists = active_glb is not None
+        bedroom_glb = STATIC_DIR / "models" / "bedroom.glb"
+        has_blender_bedroom = bedroom_glb.exists()
         return {
             "has_custom_model": exists,
             "model_mode": cfg.model_mode,
             "model_url": "/api/avatar/model" if exists else None,
             "expected_path": "data/avatar/sean.glb",
+            "has_blender_bedroom": has_blender_bedroom,
+            "bedroom_model_url": "/static/models/bedroom.glb" if has_blender_bedroom else None,
         }
 
     @app.get("/api/avatar/model")
@@ -947,8 +985,152 @@ def create_app(
             )
         return FileResponse(active_glb, media_type="model/gltf-binary")
 
+    # ------------------------------------------------------------------
+    # Music Helper (Phase 1: Curriculum & Navigation API)
+    # ------------------------------------------------------------------
+
+    @app.get("/api/music/curriculum")
+    async def music_curriculum(
+        instrument: InstrumentKind | None = None,
+        level: SkillLevel | None = None,
+    ) -> dict[str, Any]:
+        """Return Guitar/Piano overviews and ordered progressive lessons."""
+        lessons = [
+            lesson.model_dump()
+            for lesson in list_lessons(instrument=instrument, level=level)
+        ]
+        return {
+            "instruments": INSTRUMENT_OVERVIEW,
+            "lessons": lessons,
+        }
+
+    @app.get("/api/music/lessons/{lesson_id}")
+    async def music_lesson_detail(lesson_id: str) -> dict[str, Any]:
+        """Return full teaching metadata for one Guitar or Piano lesson."""
+        lesson = get_lesson(lesson_id)
+        if lesson is None:
+            raise HTTPException(status_code=404, detail="Music lesson not found.")
+        return lesson.model_dump()
+
+    @app.post("/api/music/teach", response_model=MusicTeachResponse)
+    async def music_teach(request: dict[str, Any]) -> MusicTeachResponse:
+        """Return S.E.A.N.'s spoken/written coaching line for a lesson stage."""
+        lesson_id = str(request.get("lesson_id", "")).strip()
+        stage = str(request.get("stage", "explanation")).strip() or "explanation"
+        question = str(request.get("question", "")).strip()
+        lesson = get_lesson(lesson_id)
+        if lesson is None:
+            raise HTTPException(status_code=404, detail="Music lesson not found.")
+        llm = resolve_reflection_llm() if question else None
+        return await generate_teaching_line(lesson, stage, llm=llm, question=question)
+
+    @app.post("/api/music/analyze-audio", response_model=AudioEvaluationResult)
+    async def music_analyze_audio(summary: AudioAttemptSummary) -> AudioEvaluationResult:
+        """Evaluate browser microphone observations honestly against the lesson target."""
+        lesson = get_lesson(summary.lesson_id)
+        if lesson is None:
+            raise HTTPException(status_code=404, detail="Music lesson not found.")
+        return evaluate_audio_attempt(lesson, summary)
+
+    @app.post("/api/music/analyze-visual", response_model=VisualEvaluationResult)
+    async def music_analyze_visual(summary: VisualAttemptSummary) -> VisualEvaluationResult:
+        """Evaluate local hand/posture observations without claiming invisible precision."""
+        lesson = get_lesson(summary.lesson_id)
+        if lesson is None:
+            raise HTTPException(status_code=404, detail="Music lesson not found.")
+        return evaluate_visual_attempt(lesson, summary)
+
+    @app.post("/api/music/complete-attempt", response_model=CombinedAttemptFeedback)
+    async def music_complete_attempt(
+        request: CombinedAttemptRequest,
+    ) -> CombinedAttemptFeedback:
+        """Evaluate combined audio+visual attempt, persist progress, and return feedback."""
+        lesson = get_lesson(request.audio.lesson_id)
+        if lesson is None:
+            raise HTTPException(status_code=404, detail="Music lesson not found.")
+        llm = resolve_reflection_llm()
+        result = await evaluate_combined_attempt(lesson, request, llm=llm)
+        store.record_music_attempt(
+            lesson_id=lesson.id,
+            instrument=lesson.instrument,
+            level=lesson.level,
+            title=lesson.title,
+            status=result.overall_status,
+            score=result.score,
+            confidence=result.audio_result.confidence,
+            issues=result.priority_improvements,
+            feedback_summary=result.feedback_message,
+            mastered_now=result.mastered_now,
+        )
+        return result
+
+    @app.get("/api/music/progress")
+    async def music_progress(instrument: InstrumentKind | None = None) -> dict[str, Any]:
+        """Return mastery counts, lesson statuses, recurring issues, recent attempts & goals."""
+        progress_rows = store.list_music_progress(instrument=instrument)
+        attempts = store.list_music_attempts(instrument=instrument, limit=12)
+        goals = store.list_music_goals(instrument=instrument)
+        guitar_total = len(list_lessons(instrument="guitar"))
+        piano_total = len(list_lessons(instrument="piano"))
+        guitar_mastered = sum(
+            1 for p in progress_rows if p.instrument == "guitar" and p.mastered
+        )
+        piano_mastered = sum(
+            1 for p in progress_rows if p.instrument == "piano" and p.mastered
+        )
+        return {
+            "summary": {
+                "guitar_mastered": guitar_mastered,
+                "guitar_total": guitar_total,
+                "piano_mastered": piano_mastered,
+                "piano_total": piano_total,
+                "total_attempts": len(attempts),
+            },
+            "lessons_progress": [p.model_dump() for p in progress_rows],
+            "recent_attempts": [a.model_dump() for a in attempts],
+            "goals": [g.model_dump() for g in goals],
+        }
+
+    @app.post("/api/music/goals", response_model=MusicGoalItem)
+    async def create_music_goal(request: CreateMusicGoalRequest) -> MusicGoalItem:
+        try:
+            return store.create_music_goal(
+                request.instrument,
+                request.goal_text,
+                target_date=request.target_date,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @app.patch("/api/music/goals/{goal_id}", response_model=MusicGoalItem)
+    async def update_music_goal(
+        goal_id: int,
+        request: UpdateMusicGoalRequest,
+    ) -> MusicGoalItem:
+        try:
+            updated = store.update_music_goal(
+                goal_id,
+                done=request.done,
+                goal_text=request.goal_text,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        if updated is None:
+            raise HTTPException(status_code=404, detail="Practice goal not found.")
+        return updated
+
+    @app.delete("/api/music/goals/{goal_id}")
+    async def delete_music_goal(goal_id: int) -> dict[str, bool]:
+        if not store.delete_music_goal(goal_id):
+            raise HTTPException(status_code=404, detail="Practice goal not found.")
+        return {"deleted": True}
+
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
     return app
 
 
-app = create_app()
+def __getattr__(name: str) -> Any:
+    """Provide lazy `app` attribute for ASGI runners without eager import-time DB creation."""
+    if name == "app":
+        return create_app()
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

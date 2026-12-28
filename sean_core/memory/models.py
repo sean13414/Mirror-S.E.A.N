@@ -133,3 +133,45 @@ class TaskItem(BaseModel):
     due_date: str | None = None
     created_at: str
     updated_at: str
+
+
+class MusicProgressItem(BaseModel):
+    """Performance-backed progress for a Music Helper lesson."""
+
+    lesson_id: str
+    instrument: str
+    level: str
+    title: str
+    attempts_count: int = 0
+    best_score: int = 0
+    mastered: bool = False
+    last_status: str = "not_started"
+    improvement_areas: list[str] = Field(default_factory=list)
+    last_practised_at: str
+
+
+class MusicAttemptItem(BaseModel):
+    """Logged record of one completed Guitar or Piano practice attempt."""
+
+    id: int
+    lesson_id: str
+    instrument: str
+    status: str
+    score: int = 0
+    confidence: float = 0.0
+    issues: list[str] = Field(default_factory=list)
+    feedback_summary: str = ""
+    created_at: str
+
+
+class MusicGoalItem(BaseModel):
+    """User-selected practice goal in Music Helper."""
+
+    id: int
+    instrument: str
+    goal_text: str = Field(min_length=1)
+    target_date: str | None = None
+    done: bool = False
+    created_at: str
+    updated_at: str
+

@@ -8,12 +8,12 @@
   <meta name="apple-mobile-web-app-title" content="S.E.A.N." />
   <title>MIRROR 1.0 — S.E.A.N. Personal AI Workspace</title>
   <style>
-    html, body { margin: 0; height: 100%; background: #080d19; color: #f3f6ff; }
+    html, body { margin: 0; height: 100%; background: #121513; color: #f5f2eb; }
   </style>
   <link rel="icon" type="image/png" href="/static/icons/mirror_web.png" />
   <link rel="apple-touch-icon" href="/static/icons/mirror_web.png" />
   <link rel="manifest" href="/static/manifest.webmanifest" />
-  <link rel="stylesheet" href="/static/style.css?v=11" />
+  <link rel="stylesheet" href="/static/style.css?v=21" />
 </head>
 <body>
   <div class="mirror-bg" aria-hidden="true"></div>
@@ -22,18 +22,18 @@
     <!-- Top Workspace Chrome & Primary Section Strip -->
     <header class="mirror-topbar">
       <div class="topbar-left">
-        <button id="sidebar-toggle-btn" type="button" class="icon-pill mobile-only" title="Toggle Navigation">☰</button>
+        <button id="sidebar-toggle-btn" type="button" class="icon-pill" title="Open Studio Drawer">☰</button>
         <div class="mirror-brand">
           <svg class="mirror-logo-svg" viewBox="0 0 36 32" fill="none" aria-hidden="true">
             <path d="M4 27V7L18 18L32 7V27" stroke="url(#mirrorGrad)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
             <defs>
               <linearGradient id="mirrorGrad" x1="4" y1="6" x2="32" y2="28" gradientUnits="userSpaceOnUse">
-                <stop stop-color="#35BFFF" />
-                <stop offset="1" stop-color="#8955FF" />
+                <stop stop-color="#F59E0B" />
+                <stop offset="1" stop-color="#6EE7B7" />
               </linearGradient>
             </defs>
           </svg>
-          <span class="mirror-title">MIRROR <small>1.0</small></span>
+          <span class="mirror-title">MIRROR <small>Studio</small></span>
         </div>
       </div>
 
@@ -43,6 +43,7 @@
         <button type="button" class="nav-pill" data-nav="memory">Memory</button>
         <button type="button" class="nav-pill" data-nav="intelligence">Intelligence</button>
         <button type="button" class="nav-pill" data-nav="navigation">Navigation</button>
+        <button type="button" class="nav-pill" data-nav="music">Music Helper</button>
         <button type="button" class="nav-pill" data-nav="settings">Settings</button>
       </nav>
 
@@ -55,14 +56,15 @@
       </div>
     </header>
 
-    <div class="mirror-body" id="mirror-body">
-      <!-- LEFT SIDEBAR -->
+    <div class="mirror-body right-collapsed" id="mirror-body">
+      <div id="sidebar-backdrop" class="sidebar-backdrop hidden" aria-hidden="true"></div>
+      <!-- LEFT STUDIO DRAWER -->
       <aside class="left-sidebar glass-panel" id="sidebar">
         <div class="sean-identity-card">
           <div class="sean-avatar-badge" aria-hidden="true">
             <svg viewBox="0 0 36 36" fill="none">
-              <polygon points="18,4 32,29 4,29" stroke="#35BFFF" stroke-width="2.4" fill="rgba(53,191,255,0.12)" />
-              <polygon points="18,11 26,26 10,26" stroke="#8955FF" stroke-width="1.6" fill="none" />
+              <polygon points="18,4 32,29 4,29" stroke="#F59E0B" stroke-width="2.4" fill="rgba(245,158,11,0.14)" />
+              <polygon points="18,11 26,26 10,26" stroke="#6EE7B7" stroke-width="1.6" fill="none" />
             </svg>
           </div>
           <div class="sean-id-meta">
@@ -89,6 +91,9 @@
           </button>
           <button type="button" class="side-nav-btn" data-nav="navigation">
             <span class="nav-ico">❖</span><span>Navigation</span>
+          </button>
+          <button type="button" class="side-nav-btn" data-nav="music">
+            <span class="nav-ico">♫</span><span>Music Helper</span>
           </button>
           <button type="button" class="side-nav-btn" data-nav="settings">
             <span class="nav-ico">⚙</span><span>Settings</span>
@@ -134,8 +139,8 @@
             <div class="holo-title-group">
               <div class="holo-tri" aria-hidden="true">
                 <svg viewBox="0 0 42 38" fill="none">
-                  <polygon points="21,3 39,34 3,34" stroke="#35BFFF" stroke-width="2.4" fill="rgba(53,191,255,0.08)" />
-                  <polygon points="21,11 31,29 11,29" stroke="#67E8F9" stroke-width="1.4" fill="none" />
+                  <polygon points="21,3 39,34 3,34" stroke="#F59E0B" stroke-width="2.4" fill="rgba(245,158,11,0.1)" />
+                  <polygon points="21,11 31,29 11,29" stroke="#6EE7B7" stroke-width="1.4" fill="none" />
                 </svg>
               </div>
               <div>
@@ -155,8 +160,6 @@
           <!-- AVATAR MODE HERO STAGE -->
           <div id="avatar-mode-pane" class="avatar-mode-pane">
             <div id="avatar-hero-host" class="avatar-hero-host">
-              <div class="hero-ambient-ring" aria-hidden="true"></div>
-
               <div id="avatar-stage" class="avatar-stage hero-docked" data-hero="true">
                 <div id="avatar-bubble" class="avatar-bubble hidden"></div>
                 <div
@@ -169,15 +172,39 @@
                 ></div>
               </div>
 
-              <div class="hero-greeting-card glass-subpanel" id="hero-greeting-card">
+              <!-- Rounded-Edge Code Card (slides in smoothly on left when coding) -->
+              <div id="hero-code-card" class="hero-code-card hero-code-hidden" aria-live="polite">
+                <div class="hero-code-head">
+                  <div class="hero-code-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+                  <span id="hero-code-title" class="hero-code-title">LIVE CODE</span>
+                </div>
+                <pre class="hero-code-pre"><code id="hero-code-body"></code></pre>
+              </div>
+
+              <div class="hero-greeting-card glass-subpanel hero-speech-hidden" id="hero-greeting-card" aria-live="polite">
                 <div class="hero-card-top">
-                  <span class="hero-state-pill" id="hero-state-pill">Ready</span>
+                  <span class="hero-state-pill" id="hero-state-pill">Speaking</span>
                   <button id="hero-copy-btn" type="button" class="micro-btn hidden" title="Copy reply">Copy</button>
                 </div>
-                <div id="hero-reply-text" class="hero-reply-text">
-                  Hey! 👋 Great to see you again. What shall we dive into today — a project, a new idea, or just a good conversation?
-                </div>
+                <div id="hero-reply-text" class="hero-reply-text"></div>
                 <div id="hero-plan-slot"></div>
+              </div>
+
+              <!-- Minimal Room Quick-Access Pills (unobtrusive bottom-left HUD) -->
+              <div id="studio-props-dock" class="studio-props-dock" aria-label="Room Shortcuts">
+                <button type="button" id="studio-prop-guitar" class="studio-prop-btn" data-prop="guitar" title="Open Guitar Helper">🎸 Guitar</button>
+                <button type="button" id="studio-prop-piano" class="studio-prop-btn" data-prop="piano" title="Open Piano Helper">🎹 Piano</button>
+                <button type="button" id="studio-prop-memory" class="studio-prop-btn" data-prop="memory" title="Open Memories">📓 Memories</button>
+                <button type="button" id="studio-prop-projects" class="studio-prop-btn" data-prop="projects" title="Open Projects">📌 Projects</button>
+                <button type="button" id="studio-prop-intel" class="studio-prop-btn" data-prop="intel" title="Open Intelligence">💡 Mind</button>
+                <button type="button" id="studio-prop-settings" class="studio-prop-btn" data-prop="settings" title="Open Studio Settings">🎛 Studio</button>
+              </div>
+
+              <!-- Room Physics & Camera HUD (bottom-right, compact) -->
+              <div id="hero-room-controls" class="hero-room-controls" aria-label="Room Physics and Camera Controls">
+                <span class="hero-room-hint">Drag objects or S.E.A.N. • Drag space to look</span>
+                <button type="button" id="hero-reset-view-btn" class="studio-prop-btn" title="Reset Camera Angle">🎥 View</button>
+                <button type="button" id="hero-reset-room-btn" class="studio-prop-btn" title="Reset Room Physics & Furniture">↺ Reset Room</button>
               </div>
             </div>
           </div>
@@ -440,6 +467,192 @@
           </div>
         </section>
 
+        <!-- VIEW: MUSIC HELPER WORKSPACE -->
+        <section id="view-music" class="workspace-view hidden">
+          <div class="section-header music-header-compact">
+            <div>
+              <h2>Music Helper</h2>
+              <p class="section-sub">Simple interactive Guitar &amp; Piano coaching with S.E.A.N. right beside you.</p>
+            </div>
+            <div class="music-privacy-pills">
+              <button
+                type="button"
+                id="music-cam-toggle-btn"
+                class="chip-btn"
+                title="Camera runs locally in your browser — frames are never saved or uploaded"
+              >📷 Enable Camera</button>
+              <span id="music-cam-status" class="status-chip">📷 Camera: Off</span>
+              <button
+                type="button"
+                id="music-mic-toggle-btn"
+                class="chip-btn"
+                title="Audio is analysed locally in your browser — never recorded or saved"
+              >🎤 Enable Mic</button>
+              <span id="music-mic-status" class="status-chip">🎤 Mic: Off</span>
+            </div>
+          </div>
+
+          <div class="music-shell-grid">
+            <div class="music-main-col">
+              <!-- Instrument Selection Screen -->
+              <div id="music-instrument-screen" class="music-instrument-screen">
+                <div class="music-instruments-grid">
+                  <button
+                    type="button"
+                    id="music-card-guitar"
+                    class="glass-card music-instrument-card"
+                    data-instrument="guitar"
+                  >
+                    <div class="music-inst-head">
+                      <span class="music-inst-icon" aria-hidden="true">🎸</span>
+                      <div>
+                        <h3>GUITAR</h3>
+                        <small class="item-meta">Chords, Scales &amp; Timing</small>
+                      </div>
+                    </div>
+                    <ul class="music-cap-list">
+                      <li>Acoustic/electric guitar learning</li>
+                      <li>Chords and scales</li>
+                      <li>Strumming and picking</li>
+                      <li>Finger positioning</li>
+                      <li>Rhythm and timing</li>
+                    </ul>
+                    <small id="music-card-guitar-prog" class="item-meta">0 mastered</small>
+                    <span class="btn-primary music-open-cta">Open Guitar →</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    id="music-card-piano"
+                    class="glass-card music-instrument-card"
+                    data-instrument="piano"
+                  >
+                    <div class="music-inst-head">
+                      <span class="music-inst-icon" aria-hidden="true">🎹</span>
+                      <div>
+                        <h3>PIANO</h3>
+                        <small class="item-meta">Keys, Chords &amp; Coordination</small>
+                      </div>
+                    </div>
+                    <ul class="music-cap-list">
+                      <li>Keyboard identification</li>
+                      <li>Notes and scales</li>
+                      <li>Chords</li>
+                      <li>Finger positioning</li>
+                      <li>Rhythm and melodies</li>
+                    </ul>
+                    <small id="music-card-piano-prog" class="item-meta">0 mastered</small>
+                    <span class="btn-primary music-open-cta">Open Piano →</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Dedicated Instrument Workspace -->
+              <div id="music-instrument-workspace" class="music-workspace hidden">
+                <div class="music-simple-toolbar glass-card">
+                  <button type="button" id="music-back-btn" class="btn-secondary">← Instruments</button>
+                  <span id="music-workspace-badge" class="status-chip badge-ok">🎸 Guitar</span>
+                  <strong id="music-workspace-title" class="hidden">Guitar Studio</strong>
+                  <div id="music-guitar-tone-wrap" class="mode-switch-pill" role="group" aria-label="Guitar sound type">
+                    <button type="button" class="tab-btn music-tone-btn active" data-tone="acoustic">🪵 Acoustic</button>
+                    <button type="button" class="tab-btn music-tone-btn" data-tone="electric">⚡ Electric</button>
+                  </div>
+                  <div class="music-level-tabs tabs" role="tablist" aria-label="Skill Level">
+                    <button type="button" class="tab-btn music-level-btn active" data-level="beginner">Beginner</button>
+                    <button type="button" class="tab-btn music-level-btn" data-level="intermediate">Intermediate</button>
+                    <button type="button" class="tab-btn music-level-btn" data-level="advanced">Advanced</button>
+                  </div>
+                  <select id="music-lesson-select" class="music-lesson-select" aria-label="Choose lesson"></select>
+                  <button type="button" id="music-progress-toggle-btn" class="btn-secondary">📊 Progress</button>
+                </div>
+
+                <div id="music-progress-panel" class="music-progress-panel glass-card hidden">
+                  <div class="music-stage-top">
+                    <h4>Practice Progress &amp; Goals</h4>
+                    <span id="music-progress-summary" class="status-chip badge-ok">0 mastered</span>
+                  </div>
+                  <div class="music-prog-grid">
+                    <div>
+                      <strong>Focus / Improvement Areas</strong>
+                      <ul id="music-improvement-list" class="item-list"></ul>
+                    </div>
+                    <div>
+                      <strong>Recent Attempts</strong>
+                      <ul id="music-attempts-list" class="item-list"></ul>
+                    </div>
+                  </div>
+                  <div class="music-goals-wrap">
+                    <strong>Practice Goals</strong>
+                    <form id="music-goal-form" class="inline-form">
+                      <input id="music-goal-input" type="text" placeholder="Add a personal practice goal (e.g. Clean G -> C switch)..." required />
+                      <button type="submit" class="btn-primary">Add Goal</button>
+                    </form>
+                    <ul id="music-goals-list" class="item-list"></ul>
+                  </div>
+                </div>
+
+                <div class="music-stage-card glass-card">
+                  <div class="music-stage-top">
+                    <div>
+                      <h3 id="music-detail-title">Lesson Title</h3>
+                      <p id="music-detail-focus-line" class="item-meta"></p>
+                    </div>
+                    <span id="music-state-pill" class="ec-badge">1 · Intro</span>
+                  </div>
+
+                  <div id="music-diagram-host" class="music-diagram-host"></div>
+
+                  <div id="music-ear-meter" class="music-ear-meter hidden" aria-live="polite">
+                    <div class="music-meter-bar-wrap">
+                      <div id="music-meter-fill" class="music-meter-fill"></div>
+                    </div>
+                    <span id="music-tuner-readout" class="music-tuner-readout">Listening...</span>
+                    <span id="music-detected-notes" class="item-meta">Play a string or key</span>
+                  </div>
+
+                  <div id="music-camera-box" class="music-camera-box hidden">
+                    <video id="music-cam-video" class="hidden" playsinline muted></video>
+                    <canvas id="music-cam-canvas" width="320" height="180" class="music-cam-canvas"></canvas>
+                    <div class="music-cam-meta">
+                      <strong id="music-cam-guide-readout">Position hands inside guide</strong>
+                      <small class="item-meta">Video stays strictly local on device — zero frames stored.</small>
+                    </div>
+                  </div>
+
+                  <div class="music-practice-goal">
+                    <strong>Practice:</strong> <span id="music-detail-practice"></span>
+                  </div>
+
+                  <div class="music-action-bar">
+                    <button type="button" id="music-btn-explain" class="btn-secondary">💡 Explain</button>
+                    <button type="button" id="music-btn-demo" class="btn-secondary">▶ Show Demo</button>
+                    <button type="button" id="music-btn-start" class="btn-primary">Start Practice</button>
+                    <button type="button" id="music-btn-finish" class="btn-primary hidden">✓ Finish Attempt</button>
+                    <button type="button" id="music-btn-retry" class="btn-secondary hidden">↻ Retry</button>
+                    <button type="button" id="music-btn-next" class="btn-primary hidden">Next Lesson →</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Simple S.E.A.N. Avatar Tutor Rail on the Side -->
+            <aside id="music-tutor-rail" class="music-tutor-rail glass-card">
+              <div id="music-avatar-host" class="music-avatar-host"></div>
+              <div id="music-coach-card" class="music-coach-card">
+                <div class="music-coach-head">
+                  <strong>S.E.A.N. Tutor</strong>
+                  <button type="button" id="music-coach-speak-btn" class="micro-btn" title="Read aloud">🔊 Speak</button>
+                </div>
+                <p id="music-coach-text" class="music-coach-text">Pick Guitar or Piano and we'll jump right in!</p>
+                <form id="music-ask-form" class="music-ask-form">
+                  <input id="music-ask-input" type="text" placeholder="Ask S.E.A.N. about this lesson..." autocomplete="off" />
+                  <button type="submit" class="micro-btn">Ask</button>
+                </form>
+              </div>
+            </aside>
+          </div>
+        </section>
+
         <!-- VIEW: SETTINGS WORKSPACE -->
         <section id="view-settings" class="workspace-view hidden">
           <div class="section-header">
@@ -509,11 +722,16 @@
 
             <div class="glass-card stack-form">
               <h3>Appearance &amp; Optional Weather</h3>
-              <label class="field-label" for="glow-intensity-select">Holographic Glow</label>
+              <label class="field-label" for="workspace-theme-select">Workspace Theme</label>
+              <select id="workspace-theme-select">
+                <option value="studio">Warm Studio Sanctuary (Default)</option>
+                <option value="midnight">Midnight Neon (Classic)</option>
+              </select>
+              <label class="field-label" for="glow-intensity-select">Ambient Warmth / Glow</label>
               <select id="glow-intensity-select">
                 <option value="balanced">Balanced (Recommended)</option>
                 <option value="subtle">Subtle / Low Contrast</option>
-                <option value="vivid">Vivid Neon</option>
+                <option value="vivid">Vivid Warmth</option>
               </select>
               <form id="weather-city-form" class="stack-form">
                 <label class="field-label" for="weather-city-input">Real Weather City (via Open-Meteo, leave blank to hide)</label>
@@ -604,8 +822,12 @@
 
   <script src="/static/vendor/three.min.js" defer></script>
   <script src="/static/vendor/GLTFLoader.js" defer></script>
-  <script src="/static/standalone_api.js?v=4" defer></script>
-  <script src="/static/avatar.js?v=15" defer></script>
-  <script src="/static/app.js?v=15" defer></script>
+  <script src="/static/standalone_api.js?v=10" defer></script>
+  <script src="/static/avatar.js?v=23" defer></script>
+  <script src="/static/music_diagrams.js?v=5" defer></script>
+  <script src="/static/music_audio.js?v=4" defer></script>
+  <script src="/static/music_vision.js?v=1" defer></script>
+  <script src="/static/music_helper.js?v=7" defer></script>
+  <script src="/static/app.js?v=20" defer></script>
 </body>
 </html>

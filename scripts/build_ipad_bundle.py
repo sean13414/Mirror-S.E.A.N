@@ -11,7 +11,8 @@ from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 STATIC_SRC = PROJECT_ROOT / "interfaces" / "web" / "static"
-GLB_SRC = PROJECT_ROOT / "data" / "avatar" / "sean.glb"
+BUNDLED_GLB_SRC = STATIC_SRC / "models" / "sean.glb"
+DATA_GLB_SRC = PROJECT_ROOT / "data" / "avatar" / "sean.glb"
 OUT_DIR = PROJECT_ROOT / "dist" / "ipad_mirror"
 
 
@@ -28,10 +29,11 @@ def build_ipad_bundle(out_dir: Path = OUT_DIR) -> Path:
         ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "overlay.html"),
     )
 
-    if GLB_SRC.exists() and GLB_SRC.is_file():
+    glb_src = BUNDLED_GLB_SRC if BUNDLED_GLB_SRC.exists() else DATA_GLB_SRC
+    if glb_src.exists() and glb_src.is_file():
         models_dir = static_out / "models"
         models_dir.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(GLB_SRC, models_dir / "sean.glb")
+        shutil.copy2(glb_src, models_dir / "sean.glb")
 
     index_src = (STATIC_SRC / "index.html").read_text(encoding="utf-8")
     standalone_html = (

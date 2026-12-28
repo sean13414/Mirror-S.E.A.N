@@ -7,8 +7,10 @@ and an optional ``.env`` file in the project root.
 from pathlib import Path
 from typing import Literal
 
-from pydantic import SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from config.paths import get_app_dir, get_default_data_dir, get_env_file_path, is_frozen
 
 
 class Settings(BaseSettings):
@@ -41,7 +43,7 @@ class Settings(BaseSettings):
     ollama_embedding_model: str = "nomic-embed-text"
 
     # Local persistence and diagnostics
-    data_dir: Path = Path("data")
+    data_dir: Path = Field(default_factory=get_default_data_dir)
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
 
     # Voice Output (Phase 7)
@@ -56,6 +58,17 @@ class Settings(BaseSettings):
         if isinstance(value, str) and not value.strip():
             return None
         return value
+
+    @field_validator("data_dir", mode="before")
+    @classmethod
+    def _resolve_data_dir(cls, value: object) -> Path:
+        """Normalize empty or relative `SEAN_DATA_DIR` cleanly for dev and frozen EXE."""
+        if value is None or (isinstance(value, str) and not value.strip()):
+            return get_default_data_dir()
+        path = Path(value) if not isinstance(value, Path) else value
+        if is_frozen() and not path.is_absolute():
+            return get_app_dir() / path
+        return path
 
     def ensure_data_dir(self) -> Path:
         """Create the local data directory if it does not exist yet."""
@@ -91,5 +104,6 @@ class Settings(BaseSettings):
 
 
 def get_settings() -> Settings:
-    """Create a validated Settings instance from the current environment."""
-    return Settings()
+    """Create a validated Settings instance from the resolved `.env` file."""
+    env_path = get_env_file_path()
+    return Settings(_env_file=env_path if env_path.is_file() else None)

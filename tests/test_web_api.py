@@ -349,6 +349,35 @@ def test_projects_tasks_and_avatar_customizer_endpoints(tmp_path: Path) -> None:
     page = client.get("/")
     assert 'id="projects-add-form"' in page.text
     assert 'id="avatar-customizer-form"' in page.text
+    assert 'id="studio-props-dock"' in page.text
+    assert 'id="studio-prop-guitar"' in page.text
+    assert 'id="studio-prop-piano"' in page.text
+    assert 'id="studio-prop-memory"' in page.text
+    assert 'id="studio-prop-projects"' in page.text
+    assert 'id="studio-prop-intel"' in page.text
+    assert 'id="studio-prop-settings"' in page.text
+    assert 'id="workspace-theme-select"' in page.text
+    assert 'id="hero-code-card"' in page.text
+    assert "right-collapsed" in page.text
+    assert "hero-speech-hidden" in page.text
     avatar_js = client.get("/static/avatar.js")
     assert avatar_js.status_code == 200
     assert "reloadAppearance" in avatar_js.text
+    assert "heroLaptopState" in avatar_js.text
+    assert "setSceneOverlayHandler" in avatar_js.text
+    assert "InstancedMesh" in avatar_js.text
+    assert "MeshPhysicalMaterial" in avatar_js.text
+    assert "PMREMGenerator" in avatar_js.text
+    assert "LightProbe" in avatar_js.text
+    assert "makeErosionNoiseMaps" in avatar_js.text
+    assert "makePosterArtTexture" in avatar_js.text
+    assert "bedroom_cycles_env.png" in avatar_js.text
+    assert "createHeroPhysicsSystem" in avatar_js.text
+    assert "updateBedSoftBody" in avatar_js.text
+    assert "spawnBedRipple" in avatar_js.text
+    assert "applyHeroCamera" in avatar_js.text
+    assert "hero-reset-view-btn" in page.text
+    assert "hero-reset-room-btn" in page.text
+    status_payload = client.get("/api/avatar/status").json()
+    assert "has_blender_bedroom" in status_payload
+    assert Path("scripts/generate_bedroom_blender.py").exists()

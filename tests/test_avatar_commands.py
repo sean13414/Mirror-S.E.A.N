@@ -101,6 +101,15 @@ def test_direct_avatar_command_parser() -> None:
     assert [c.action for c in cmds] == ["sleep"]
     assert format_avatar_command_reply(cmds) == "Bzzz.."
 
+    cmds, is_pure = parse_direct_avatar_commands("roll on the ground")
+    assert is_pure is True
+    assert [c.action for c in cmds] == ["roll"]
+
+    cmds, is_pure = parse_direct_avatar_commands("do a handstand")
+    assert is_pure is True
+    assert cmds[0].action == "custom"
+    assert cmds[0].payload["motion"]["posture"] == "upside_down"
+
     # Questions and normal workspace requests must NOT hijack as direct commands
     assert parse_direct_avatar_commands("What is a backflip?") == ([], False)
     assert parse_direct_avatar_commands("Read pyproject.toml") == ([], False)

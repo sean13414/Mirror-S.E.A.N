@@ -19,6 +19,8 @@ _CRITIQUE_SYSTEM_PROMPT = """\
 You are S.E.A.N.'s internal Independent Reasoning Critic.
 Analyze the user's message strictly for logic, hidden assumptions, technical feasibility,
 context boundaries, and uncertainty. Do NOT draft a conversational reply.
+Only set disagreement_needed=true when a premise actually fails logic, facts, or feasibility
+(never invent disagreement just to sound contrarian).
 
 Return ONLY valid JSON with these exact keys:
 {
@@ -152,7 +154,8 @@ def format_critique_guidance(result: CritiqueResult) -> str | None:
         parts.append("Uncertainty to state honestly: " + "; ".join(result.uncertainty_points))
     if result.disagreement_needed:
         parts.append(
-            "Action: Respectfully challenge incorrect premises instead of agreeing."
+            "Action: Respectfully challenge incorrect premises in S.E.A.N.'s direct, "
+            "natural voice instead of lecturing or blindly agreeing."
         )
     if result.guidance_summary:
         parts.append("Synthesis note: " + result.guidance_summary)

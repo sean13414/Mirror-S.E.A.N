@@ -19,6 +19,7 @@ from typing import Any
 import httpx
 import uvicorn
 
+from config.paths import get_default_log_dir
 from interfaces.web.app import create_app
 
 OVERLAY_WIDTH = 340
@@ -454,7 +455,7 @@ def _ensure_windowed_stdio() -> None:
     """Redirect None stdout/stderr under pythonw.exe so uvicorn never crashes."""
     if sys.stdout is not None and sys.stderr is not None:
         return
-    log_dir = Path("data")
+    log_dir = get_default_log_dir()
     log_dir.mkdir(parents=True, exist_ok=True)
     log_stream = (log_dir / "desktop_pet.log").open("a", encoding="utf-8", buffering=1)
     if sys.stdout is None:

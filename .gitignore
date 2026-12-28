@@ -8,8 +8,13 @@ __pycache__/
 
 # Secrets & local runtime data
 .env
+.env.*
+!.env.example
+API.txt
+*.log
 data/
 dist/
+build/
 Git/
 *.db
 *.sqlite

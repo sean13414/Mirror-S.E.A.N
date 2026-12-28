@@ -1,13 +1,20 @@
 /* Offline-asset Service Worker for Standalone iPad / Cloudflare MIRROR PWA.
  * Caches heavy static assets (Three.js + 4.5MB sean.glb) so subsequent Home Screen launches open instantly.
  */
-const CACHE_NAME = "sean-mirror-pwa-v3";
+const CACHE_NAME = "sean-mirror-pwa-v24";
 const PRECACHE_URLS = [
   "./",
-  "./static/style.css?v=11",
-  "./static/standalone_api.js?v=4",
-  "./static/avatar.js?v=15",
-  "./static/app.js?v=15",
+  "./static/style.css?v=21",
+  "./static/standalone_api.js?v=10",
+  "./static/avatar.js?v=23",
+  "./static/models/bedroom.glb",
+  "./static/assets/bedroom_cycles_env.png",
+  "./static/music_diagrams.js?v=5",
+  "./static/music_audio.js?v=4",
+  "./static/music_vision.js?v=1",
+  "./static/music_helper.js?v=7",
+  "./static/app.js?v=20",
+  "./static/assets/studio_room_bg.jpg",
   "./static/vendor/three.min.js",
   "./static/vendor/GLTFLoader.js",
   "./static/models/sean.glb",

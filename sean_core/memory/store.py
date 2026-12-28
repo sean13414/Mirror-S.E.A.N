@@ -22,6 +22,9 @@ from sean_core.memory.models import (
     FeedbackEvent,
     FeedbackRating,
     MemoryItem,
+    MusicAttemptItem,
+    MusicGoalItem,
+    MusicProgressItem,
     ProfileDomain,
     ProfileTrait,
     ProjectItem,
@@ -180,6 +183,41 @@ class MemoryStore:
                     title TEXT NOT NULL,
                     done INTEGER NOT NULL DEFAULT 0,
                     due_date TEXT,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS music_progress (
+                    lesson_id TEXT PRIMARY KEY,
+                    instrument TEXT NOT NULL,
+                    level TEXT NOT NULL,
+                    title TEXT NOT NULL,
+                    attempts_count INTEGER NOT NULL DEFAULT 0,
+                    best_score INTEGER NOT NULL DEFAULT 0,
+                    mastered INTEGER NOT NULL DEFAULT 0,
+                    last_status TEXT NOT NULL DEFAULT 'not_started',
+                    improvement_areas_json TEXT NOT NULL DEFAULT '[]',
+                    last_practised_at TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS music_attempts (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    lesson_id TEXT NOT NULL,
+                    instrument TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    score INTEGER NOT NULL DEFAULT 0,
+                    confidence REAL NOT NULL DEFAULT 0.0,
+                    issues_json TEXT NOT NULL DEFAULT '[]',
+                    feedback_summary TEXT NOT NULL DEFAULT '',
+                    created_at TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS music_goals (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    instrument TEXT NOT NULL,
+                    goal_text TEXT NOT NULL,
+                    target_date TEXT,
+                    done INTEGER NOT NULL DEFAULT 0,
                     created_at TEXT NOT NULL,
                     updated_at TEXT NOT NULL
                 );
@@ -1206,4 +1244,289 @@ class MemoryStore:
             cursor = conn.execute("DELETE FROM tasks WHERE id = ?", (task_id,))
             if row["project_id"] is not None:
                 self._recompute_project_progress(conn, int(row["project_id"]))
+        return cursor.rowcount > 0
+
+    # ------------------------------------------------------------------
+    # Music Helper Progress, Attempts & Practice Goals
+    # ------------------------------------------------------------------
+
+    def record_music_attempt(
+        self,
+        *,
+        lesson_id: str,
+        instrument: str,
+        level: str,
+        title: str,
+        status: str,
+        score: int,
+        confidence: float,
+        issues: list[str],
+        feedback_summary: str,
+        mastered_now: bool,
+    ) -> MusicProgressItem:
+        """Record an attempt and mark lesson mastered ONLY on demonstrated pass."""
+        now = _utc_now_iso()
+        clamped_score = max(0, min(100, int(score)))
+        clean_issues = [item.strip() for item in issues if item.strip()][:5]
+
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO music_attempts (
+                    lesson_id, instrument, status, score, confidence,
+                    issues_json, feedback_summary, created_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    lesson_id,
+                    instrument,
+                    status,
+                    clamped_score,
+                    float(confidence),
+                    json.dumps(clean_issues),
+                    feedback_summary.strip(),
+                    now,
+                ),
+            )
+
+            existing = conn.execute(
+                """
+                SELECT attempts_count, best_score, mastered, improvement_areas_json
+                FROM music_progress
+                WHERE lesson_id = ?
+                """,
+                (lesson_id,),
+            ).fetchone()
+
+            if existing is None:
+                attempts_count = 1
+                best_score = clamped_score
+                mastered = bool(mastered_now)
+                areas = clean_issues
+                conn.execute(
+                    """
+                    INSERT INTO music_progress (
+                        lesson_id, instrument, level, title, attempts_count,
+                        best_score, mastered, last_status, improvement_areas_json,
+                        last_practised_at
+                    )
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        lesson_id,
+                        instrument,
+                        level,
+                        title,
+                        attempts_count,
+                        best_score,
+                        int(mastered),
+                        status,
+                        json.dumps(areas),
+                        now,
+                    ),
+                )
+            else:
+                attempts_count = int(existing["attempts_count"]) + 1
+                best_score = max(int(existing["best_score"]), clamped_score)
+                mastered = bool(existing["mastered"]) or bool(mastered_now)
+                prior_areas = json.loads(existing["improvement_areas_json"] or "[]")
+                areas = clean_issues if status != "passed" else (
+                    [] if mastered_now else prior_areas
+                )
+                conn.execute(
+                    """
+                    UPDATE music_progress
+                    SET attempts_count = ?, best_score = ?, mastered = ?, last_status = ?,
+                        improvement_areas_json = ?, last_practised_at = ?
+                    WHERE lesson_id = ?
+                    """,
+                    (
+                        attempts_count,
+                        best_score,
+                        int(mastered),
+                        status,
+                        json.dumps(areas),
+                        now,
+                        lesson_id,
+                    ),
+                )
+
+        return MusicProgressItem(
+            lesson_id=lesson_id,
+            instrument=instrument,
+            level=level,
+            title=title,
+            attempts_count=attempts_count,
+            best_score=best_score,
+            mastered=mastered,
+            last_status=status,
+            improvement_areas=areas,
+            last_practised_at=now,
+        )
+
+    def list_music_progress(self, instrument: str | None = None) -> list[MusicProgressItem]:
+        """List saved Music Helper progress rows."""
+        query = (
+            "SELECT lesson_id, instrument, level, title, attempts_count, best_score, "
+            "mastered, last_status, improvement_areas_json, last_practised_at "
+            "FROM music_progress"
+        )
+        params: list[object] = []
+        if instrument is not None:
+            query += " WHERE instrument = ?"
+            params.append(instrument)
+        query += " ORDER BY last_practised_at DESC"
+        with self._connect() as conn:
+            rows = conn.execute(query, params).fetchall()
+        return [
+            MusicProgressItem(
+                lesson_id=r["lesson_id"],
+                instrument=r["instrument"],
+                level=r["level"],
+                title=r["title"],
+                attempts_count=int(r["attempts_count"]),
+                best_score=int(r["best_score"]),
+                mastered=bool(r["mastered"]),
+                last_status=r["last_status"],
+                improvement_areas=json.loads(r["improvement_areas_json"] or "[]"),
+                last_practised_at=r["last_practised_at"],
+            )
+            for r in rows
+        ]
+
+    def list_music_attempts(
+        self,
+        *,
+        instrument: str | None = None,
+        limit: int = 15,
+    ) -> list[MusicAttemptItem]:
+        """List recent Music Helper attempts newest-first."""
+        query = (
+            "SELECT id, lesson_id, instrument, status, score, confidence, "
+            "issues_json, feedback_summary, created_at FROM music_attempts"
+        )
+        params: list[object] = []
+        if instrument is not None:
+            query += " WHERE instrument = ?"
+            params.append(instrument)
+        query += " ORDER BY id DESC LIMIT ?"
+        params.append(max(1, limit))
+        with self._connect() as conn:
+            rows = conn.execute(query, params).fetchall()
+        return [
+            MusicAttemptItem(
+                id=int(r["id"]),
+                lesson_id=r["lesson_id"],
+                instrument=r["instrument"],
+                status=r["status"],
+                score=int(r["score"]),
+                confidence=float(r["confidence"]),
+                issues=json.loads(r["issues_json"] or "[]"),
+                feedback_summary=r["feedback_summary"],
+                created_at=r["created_at"],
+            )
+            for r in rows
+        ]
+
+    def create_music_goal(
+        self,
+        instrument: str,
+        goal_text: str,
+        *,
+        target_date: str | None = None,
+    ) -> MusicGoalItem:
+        """Create a user-selected Music Helper practice goal."""
+        cleaned = goal_text.strip()
+        if not cleaned:
+            raise ValueError("Practice goal text cannot be empty.")
+        now = _utc_now_iso()
+        due = target_date.strip() if target_date else None
+        with self._connect() as conn:
+            cursor = conn.execute(
+                """
+                INSERT INTO music_goals (instrument, goal_text, target_date, done,
+                    created_at, updated_at)
+                VALUES (?, ?, ?, 0, ?, ?)
+                """,
+                (instrument, cleaned, due, now, now),
+            )
+            goal_id = int(cursor.lastrowid)
+        return MusicGoalItem(
+            id=goal_id,
+            instrument=instrument,
+            goal_text=cleaned,
+            target_date=due,
+            done=False,
+            created_at=now,
+            updated_at=now,
+        )
+
+    def list_music_goals(self, instrument: str | None = None) -> list[MusicGoalItem]:
+        """Return saved practice goals ordered active-first."""
+        query = (
+            "SELECT id, instrument, goal_text, target_date, done, created_at, updated_at "
+            "FROM music_goals"
+        )
+        params: list[object] = []
+        if instrument is not None:
+            query += " WHERE instrument = ?"
+            params.append(instrument)
+        query += " ORDER BY done ASC, id DESC"
+        with self._connect() as conn:
+            rows = conn.execute(query, params).fetchall()
+        return [
+            MusicGoalItem(
+                id=int(r["id"]),
+                instrument=r["instrument"],
+                goal_text=r["goal_text"],
+                target_date=r["target_date"],
+                done=bool(r["done"]),
+                created_at=r["created_at"],
+                updated_at=r["updated_at"],
+            )
+            for r in rows
+        ]
+
+    def update_music_goal(
+        self,
+        goal_id: int,
+        *,
+        done: bool | None = None,
+        goal_text: str | None = None,
+    ) -> MusicGoalItem | None:
+        """Toggle completion or edit a music practice goal."""
+        now = _utc_now_iso()
+        with self._connect() as conn:
+            row = conn.execute(
+                """
+                SELECT id, instrument, goal_text, target_date, done, created_at
+                FROM music_goals WHERE id = ?
+                """,
+                (goal_id,),
+            ).fetchone()
+            if row is None:
+                return None
+            next_text = goal_text.strip() if goal_text is not None else row["goal_text"]
+            if not next_text:
+                raise ValueError("Practice goal text cannot be empty.")
+            next_done = int(bool(done)) if done is not None else int(row["done"])
+            conn.execute(
+                "UPDATE music_goals SET goal_text = ?, done = ?, updated_at = ? WHERE id = ?",
+                (next_text, next_done, now, goal_id),
+            )
+        return MusicGoalItem(
+            id=int(row["id"]),
+            instrument=row["instrument"],
+            goal_text=next_text,
+            target_date=row["target_date"],
+            done=bool(next_done),
+            created_at=row["created_at"],
+            updated_at=now,
+        )
+
+    def delete_music_goal(self, goal_id: int) -> bool:
+        """Remove a music practice goal."""
+        with self._connect() as conn:
+            cursor = conn.execute("DELETE FROM music_goals WHERE id = ?", (goal_id,))
         return cursor.rowcount > 0

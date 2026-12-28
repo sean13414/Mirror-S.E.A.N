@@ -11,6 +11,7 @@ from pathlib import Path
 import httpx
 import uvicorn
 
+from config.paths import get_default_log_dir
 from interfaces.web.app import create_app
 
 DEFAULT_HOST = "127.0.0.1"
@@ -21,7 +22,7 @@ def ensure_windowed_stdio(log_name: str = "web_server.log") -> None:
     """Redirect None stdout/stderr under pythonw.exe so uvicorn never crashes."""
     if sys.stdout is not None and sys.stderr is not None:
         return
-    log_dir = Path("data")
+    log_dir = get_default_log_dir()
     log_dir.mkdir(parents=True, exist_ok=True)
     stream = (log_dir / log_name).open("a", encoding="utf-8", buffering=1)
     if sys.stdout is None:

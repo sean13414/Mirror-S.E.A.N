@@ -207,16 +207,43 @@
       sit: { action: "sit" },
       swim: { action: "swim_pool" },
       whiteboard: { action: "teach_board" },
-      laptop: { action: "show_code" },
+      laptop: { action: "work_laptop", say: "Grabbing my laptop from the desk!" },
+      code: { action: "show_code", payload: { title: "CODE · Live", code: "def hello_sean():\n    print('Hey from my bedroom!')" }, duration_seconds: 8.5 },
       rocket: { action: "rocket_launch" },
       science: { action: "science_lab" },
+      roll: { action: "roll", say: "Rolling on the floor!", duration_seconds: 3.4 },
+      pushup: { action: "pushup", say: "Dropping for push-ups!", duration_seconds: 4.0 },
+      pushups: { action: "pushup", say: "Dropping for push-ups!", duration_seconds: 4.0 },
+      cartwheel: { action: "cartwheel", say: "Cartwheel time!", duration_seconds: 2.2 },
+      moonwalk: { action: "moonwalk", say: "Check out this moonwalk!", duration_seconds: 3.2 },
+      kick: { action: "kick", say: "Hi-yah!", duration_seconds: 1.8 },
+      clap: { action: "clap", say: "Clapping!", duration_seconds: 2.2 },
+      salute: { action: "salute", say: "Aye, captain!", duration_seconds: 2.2 },
+      kneel: { action: "kneel", duration_seconds: 3.0 },
+      dab: { action: "dab", say: "Dab!", duration_seconds: 2.0 },
     };
-    const isShort = t.split(/\s+/).length <= 5;
-    if (!isShort) return { cmds: [], pure: false };
+    const wordCount = t.split(/\s+/).length;
+    if (wordCount > 10 || /^(what|why|how|when|where|who)\b/.test(t)) return { cmds: [], pure: false };
+    if (/\broll\b/.test(t)) return { cmds: [map.roll], pure: true };
+    if (/\bpush[\s-]?ups?\b/.test(t)) return { cmds: [map.pushup], pure: true };
+    if (/\b(pool|swim)\b/.test(t)) return { cmds: [{ action: "swim_pool", duration_seconds: 7.5 }], pure: true };
     for (const [kw, cmd] of Object.entries(map)) {
-      if (t === kw || t === `${kw}!` || t === `say hi and ${kw}` || t === `do a ${kw}`) {
+      if (t === kw || t === `${kw}!` || t === `say hi and ${kw}` || t === `do a ${kw}` || t === `do ${kw}`) {
         return { cmds: [cmd], pure: true };
       }
+    }
+    if (/^(?:please\s+|hey\s+sean\s+|sean\s+)?(?:do\s+a|perform|pretend\s+to|act\s+like)\b/.test(t)) {
+      return {
+        cmds: [
+          {
+            action: "custom",
+            say: `On it!`,
+            duration_seconds: 3.2,
+            payload: { label: text.trim(), motion: { posture: "standing", arm_mode: "wave_both", leg_mode: "march", bob_amp: 0.14 } },
+          },
+        ],
+        pure: true,
+      };
     }
     return { cmds: [], pure: false };
   }
@@ -460,6 +487,231 @@
       }
       if (method === "DELETE") {
         store.tasks = store.tasks.filter((t) => t.id !== tid);
+        saveStore(store);
+        return jsonResponse({ deleted: true });
+      }
+    }
+
+    if (path === "/api/music/curriculum") {
+      return jsonResponse({
+        instruments: {
+          guitar: { id: "guitar", name: "Guitar", tagline: "Chords, strumming, finger positioning & timing." },
+          piano: { id: "piano", name: "Piano", tagline: "Keyboard layout, notes, chords & hand coordination." },
+        },
+        lessons: [
+          {
+            id: "guitar-beg-open-chords",
+            instrument: "guitar",
+            level: "beginner",
+            order: 1,
+            title: "Open Chords: Em, C & G Major",
+            summary: "Build your first full open chords without muted strings.",
+            focus_points: ["G major shape across strings 6, 5, 1", "Keep middle strings ringing clearly"],
+            target_notes: ["G", "B", "D"],
+            expected_chord: "G major",
+            diagram_config: { type: "guitar_chord", frets: [3, 2, 0, 0, 0, 3], fingers: [2, 1, 0, 0, 0, 3] },
+            intro_prompt: "Let's tackle the G major chord and get every string ringing cleanly.",
+            practice_instruction: "Hold G major and strum down once slowly across all 6 strings.",
+          },
+          {
+            id: "piano-beg-layout-middle-c",
+            instrument: "piano",
+            level: "beginner",
+            order: 1,
+            title: "Keyboard Layout & Middle C",
+            summary: "Spot 2-black and 3-black key groups to locate Middle C.",
+            focus_points: ["C sits just left of each 2-black-key group"],
+            target_notes: ["C4"],
+            intro_prompt: "Once you spot the 2-black-key pattern, finding Middle C is effortless.",
+            practice_instruction: "Find and press Middle C (C4) cleanly.",
+            diagram_config: { type: "piano_keys", start_midi: 60, active_notes: ["C4"], fingers: { C4: 1 } },
+          },
+        ],
+      });
+    }
+
+    if (path === "/api/music/teach" && method === "POST") {
+      const stage = String(body.stage || "explanation");
+      const msg =
+        stage === "demonstration"
+          ? "Watch the highlighted strings/keys and listen carefully, then hit Start Practice!"
+          : stage === "practice_prompt"
+            ? "Alright, your turn! Play it cleanly and hit Finish Attempt when done."
+            : "Check the diagram and tap any note or string to hear how it should sound!";
+      return jsonResponse({ lesson_id: body.lesson_id || "unknown", stage, message: msg, speech_text: msg });
+    }
+
+    if (path === "/api/music/analyze-audio" && method === "POST") {
+      if (!body.mic_active) {
+        return jsonResponse({
+          lesson_id: body.lesson_id || "",
+          status: "uncertain",
+          confidence: 0,
+          matched_notes: [],
+          missing_notes: [],
+          extra_notes: [],
+          tuning_note: "",
+          rhythm_note: "",
+          confirmed_issues: [],
+          uncertain_notes: ["Microphone was off during this attempt."],
+          feedback_message: "Enable Mic before starting an attempt so I can hear your notes and timing!",
+        });
+      }
+      const pcs = Array.isArray(body.detected_pitch_classes) ? body.detected_pitch_classes : [];
+      const okSignal = Number(body.peak_rms || 0) >= 0.008 && Number(body.clarity_confidence || 0) >= 0.28 && pcs.length > 0;
+      return jsonResponse({
+        lesson_id: body.lesson_id || "",
+        status: okSignal ? "passed" : "uncertain",
+        confidence: Number(body.clarity_confidence || 0),
+        matched_notes: pcs,
+        missing_notes: [],
+        extra_notes: [],
+        tuning_note: body.avg_cents_offset != null ? `Tuning ${body.avg_cents_offset >= 0 ? "+" : ""}${body.avg_cents_offset}c` : "",
+        rhythm_note: "",
+        confirmed_issues: [],
+        uncertain_notes: okSignal ? [] : ["Signal too quiet or noisy — play slightly closer to the mic."],
+        feedback_message: okSignal
+          ? `Nice take! Heard ${pcs.join(", ")} clearly.`
+          : "I couldn't hear that clearly enough—try playing closer to the mic!",
+      });
+    }
+
+    if (path === "/api/music/analyze-visual" && method === "POST") {
+      if (!body.camera_active) {
+        return jsonResponse({
+          lesson_id: body.lesson_id || "",
+          status: "uncertain",
+          confidence: 0,
+          camera_quality_note: "Camera was off.",
+          posture_observations: [],
+          uncertain_notes: ["Camera was disabled."],
+          guidance_message: "Camera was off, so only audio observations were used.",
+        });
+      }
+      const usable = Boolean(body.landmarks_available) && Number(body.hands_detected_ratio || 0) >= 0.25;
+      return jsonResponse({
+        lesson_id: body.lesson_id || "",
+        status: usable ? "usable" : "uncertain",
+        confidence: Number(body.visual_confidence || 0),
+        camera_quality_note: usable ? "Hands visible inside guide." : "Visual tracking uncertain from angle/lighting.",
+        posture_observations: usable ? ["Hands stayed visible inside the framing guide."] : [],
+        uncertain_notes: usable ? [] : ["Could not track finger landmarks clearly."],
+        guidance_message: usable
+          ? "Posture and framing looked solid inside the camera guide!"
+          : "Lighting or angle was unclear for finger landmarks—keep audio primary and tilt gently.",
+      });
+    }
+
+    if (path === "/api/music/complete-attempt" && method === "POST") {
+      const audio = body.audio || {};
+      const pcs = Array.isArray(audio.detected_pitch_classes) ? audio.detected_pitch_classes : [];
+      const okSignal =
+        Boolean(audio.mic_active) &&
+        Number(audio.peak_rms || 0) >= 0.008 &&
+        Number(audio.clarity_confidence || 0) >= 0.28 &&
+        pcs.length > 0;
+      const status = !audio.mic_active ? "uncertain" : okSignal ? "passed" : "uncertain";
+      const msg = !audio.mic_active
+        ? "Enable Mic before starting an attempt so I can hear your notes and timing!"
+        : okSignal
+          ? `Nice take! Heard ${pcs.join(", ")} clearly.`
+          : "I couldn't hear that clearly enough—try playing closer to the mic!";
+      const inst = String(audio.lesson_id || "").startsWith("piano") ? "piano" : "guitar";
+
+      store.musicProgress = store.musicProgress || {};
+      store.musicAttempts = store.musicAttempts || [];
+      const prev = store.musicProgress[audio.lesson_id] || {
+        lesson_id: audio.lesson_id,
+        instrument: inst,
+        level: "beginner",
+        title: audio.lesson_id,
+        attempts_count: 0,
+        best_score: 0,
+        mastered: false,
+        improvement_areas: [],
+      };
+      const score = status === "passed" ? 86 : 30;
+      prev.attempts_count += 1;
+      prev.best_score = Math.max(prev.best_score, score);
+      prev.mastered = Boolean(prev.mastered) || status === "passed";
+      prev.last_status = status;
+      prev.last_practised_at = new Date().toISOString();
+      store.musicProgress[audio.lesson_id] = prev;
+      store.musicAttempts.unshift({
+        id: Date.now(),
+        lesson_id: audio.lesson_id,
+        instrument: inst,
+        status,
+        score,
+        confidence: Number(audio.clarity_confidence || 0),
+        issues: [],
+        feedback_summary: msg,
+        created_at: new Date().toISOString(),
+      });
+      saveStore(store);
+
+      return jsonResponse({
+        lesson_id: audio.lesson_id || "",
+        instrument: inst,
+        overall_status: status,
+        score,
+        mastered_now: status === "passed",
+        audio_result: { lesson_id: audio.lesson_id || "", status, confidence: Number(audio.clarity_confidence || 0), feedback_message: msg },
+        visual_result: null,
+        priority_improvements: [],
+        suggested_next_lesson_id: null,
+        feedback_message: msg,
+        speech_text: msg,
+      });
+    }
+
+    if (path === "/api/music/progress") {
+      const rows = Object.values(store.musicProgress || {});
+      const attempts = store.musicAttempts || [];
+      const goals = store.musicGoals || [];
+      return jsonResponse({
+        summary: {
+          guitar_mastered: rows.filter((r) => r.instrument === "guitar" && r.mastered).length,
+          guitar_total: 12,
+          piano_mastered: rows.filter((r) => r.instrument === "piano" && r.mastered).length,
+          piano_total: 9,
+          total_attempts: attempts.length,
+        },
+        lessons_progress: rows,
+        recent_attempts: attempts.slice(0, 12),
+        goals,
+      });
+    }
+
+    if (path === "/api/music/goals") {
+      store.musicGoals = store.musicGoals || [];
+      if (method === "POST") {
+        const g = {
+          id: Date.now(),
+          instrument: body.instrument || "guitar",
+          goal_text: String(body.goal_text || "").trim() || "Practice cleanly",
+          done: false,
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        };
+        store.musicGoals.unshift(g);
+        saveStore(store);
+        return jsonResponse(g);
+      }
+    }
+    const mgMatch = path.match(/^\/api\/music\/goals\/(\d+)$/);
+    if (mgMatch) {
+      const gid = Number(mgMatch[1]);
+      store.musicGoals = store.musicGoals || [];
+      if (method === "PATCH") {
+        const g = store.musicGoals.find((x) => x.id === gid);
+        if (!g) return jsonResponse({ detail: "Not found" }, 404);
+        if (body.done !== undefined) g.done = Boolean(body.done);
+        saveStore(store);
+        return jsonResponse(g);
+      }
+      if (method === "DELETE") {
+        store.musicGoals = store.musicGoals.filter((x) => x.id !== gid);
         saveStore(store);
         return jsonResponse({ deleted: true });
       }

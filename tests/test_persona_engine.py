@@ -9,6 +9,7 @@ from sean_core.memory.models import ContextBoundary, ProfileTrait
 from sean_core.persona import (
     IndependentCritic,
     compose_adaptive_guidance,
+    detect_conversation_mode,
     format_critique_guidance,
     needs_deep_critique,
     select_relevant_domains,
@@ -221,3 +222,57 @@ def test_sean_seed_profile_injects_voice_cadence_and_boundaries(tmp_path: Path) 
     assert "Wohoo!!!" in guidance
     assert "Agent Funny / Agent Bunny" in guidance
     assert "EDAC Work" in guidance
+
+
+def test_detect_conversation_mode_and_context_cadence() -> None:
+    assert detect_conversation_mode("Hey, how was today?") == "casual_chat"
+    assert detect_conversation_mode("I finally got it working!!") == "celebrating"
+    assert detect_conversation_mode("Wait, I have an idea") == "brainstorming"
+    assert detect_conversation_mode("My FastAPI route keeps crashing with an error") == "debugging"
+    assert detect_conversation_mode("Explain how SQLite indexing works") == "technical_discussion"
+    assert detect_conversation_mode("Isn't plain JS always faster than React?") == (
+        "intellectual_debate"
+    )
+    assert detect_conversation_mode("My grandfather is in the hospital, can we be serious?") == (
+        "serious"
+    )
+    assert (
+        detect_conversation_mode("Just listen for a minute", support_mode="listen_only")
+        == "emotional_support"
+    )
+
+    now = "2026-12-27T00:00:00+00:00"
+    traits = [
+        ProfileTrait(
+            domain="vocabulary",
+            key="casual",
+            value="Dude, Nah, Wait",
+            confidence="explicitly_confirmed",
+            source="user_provided",
+            updated_at=now,
+        ),
+        ProfileTrait(
+            domain="humour",
+            key="banter",
+            value="Playful banter in casual chat",
+            confidence="explicitly_confirmed",
+            source="user_provided",
+            updated_at=now,
+        ),
+    ]
+
+    casual = compose_adaptive_guidance(traits, [], user_message="I have an idea")
+    assert casual is not None
+    assert "Brainstorming" in casual
+    assert "no stiff" not in casual.lower() or "Voice cadence guide" in casual
+
+    serious = compose_adaptive_guidance(
+        traits,
+        [],
+        user_message="Can we be serious for a minute, my family crisis is tough.",
+    )
+    assert serious is not None
+    assert "serious tone" in serious.lower()
+    assert "Drop slang, jokes" in serious
+    assert "Wohoo!!" not in serious
+

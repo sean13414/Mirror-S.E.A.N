@@ -2,8 +2,10 @@
 
 const mirrorBody = document.getElementById("mirror-body");
 const sidebar = document.getElementById("sidebar");
+const sidebarBackdrop = document.getElementById("sidebar-backdrop");
 const sidebarToggleBtn = document.getElementById("sidebar-toggle-btn");
 const rightPanelToggleBtn = document.getElementById("right-panel-toggle-btn");
+const studioPropBtns = document.querySelectorAll(".studio-prop-btn");
 
 const navPills = document.querySelectorAll(".nav-pill");
 const sideNavBtns = document.querySelectorAll(".side-nav-btn");
@@ -11,6 +13,7 @@ const viewHome = document.getElementById("view-home");
 const viewMemory = document.getElementById("view-memory");
 const viewIntelligence = document.getElementById("view-intelligence");
 const viewNavigation = document.getElementById("view-navigation");
+const viewMusic = document.getElementById("view-music");
 const viewSettings = document.getElementById("view-settings");
 
 const avatarModePane = document.getElementById("avatar-mode-pane");
@@ -18,10 +21,12 @@ const chatModePane = document.getElementById("chat-mode-pane");
 const modeAvatarBtn = document.getElementById("mode-avatar-btn");
 const modeChatBtn = document.getElementById("mode-chat-btn");
 
+const heroGreetingCard = document.getElementById("hero-greeting-card");
 const heroStatePill = document.getElementById("hero-state-pill");
 const heroReplyText = document.getElementById("hero-reply-text");
 const heroCopyBtn = document.getElementById("hero-copy-btn");
 const heroPlanSlot = document.getElementById("hero-plan-slot");
+let heroSpeechHideTimer = null;
 
 const chatLog = document.getElementById("chat-log");
 const emptyState = document.getElementById("empty-state");
@@ -87,6 +92,7 @@ const voiceDatasetBtn = document.getElementById("voice-dataset-btn");
 const voiceDatasetStatus = document.getElementById("voice-dataset-status");
 
 const glowIntensitySelect = document.getElementById("glow-intensity-select");
+const workspaceThemeSelect = document.getElementById("workspace-theme-select");
 const weatherCityForm = document.getElementById("weather-city-form");
 const weatherCityInput = document.getElementById("weather-city-input");
 const settingsModelInfo = document.getElementById("settings-model-info");
@@ -107,6 +113,7 @@ const VOICE_NAME_KEY = "sean_voice_name";
 const VOICE_RATE_KEY = "sean_voice_rate";
 const HOME_MODE_KEY = "mirror_home_mode";
 const GLOW_KEY = "mirror_glow_intensity";
+const WORKSPACE_THEME_KEY = "mirror_workspace_theme";
 const WEATHER_CITY_KEY = "mirror_weather_city";
 const RIGHT_COLLAPSED_KEY = "mirror_right_collapsed";
 const ECO_MODE_KEY = "mirror_eco_mode";
@@ -194,6 +201,45 @@ function stopVoiceChat() {
   updateVoiceChatButtonUI();
 }
 
+function showHeroSpeechBox(stateLabel = null) {
+  if (!heroGreetingCard) return;
+  if (heroSpeechHideTimer) {
+    clearTimeout(heroSpeechHideTimer);
+    heroSpeechHideTimer = null;
+  }
+  heroGreetingCard.classList.remove("hero-speech-hidden");
+  if (stateLabel && heroStatePill) {
+    heroStatePill.textContent = stateLabel;
+  }
+}
+
+function hideHeroSpeechBox(clearText = false) {
+  if (heroSpeechHideTimer) {
+    clearTimeout(heroSpeechHideTimer);
+    heroSpeechHideTimer = null;
+  }
+  if (heroGreetingCard) {
+    heroGreetingCard.classList.add("hero-speech-hidden");
+  }
+  if (clearText) {
+    lastHeroReplyRaw = "";
+    if (heroReplyText) heroReplyText.textContent = "";
+    if (heroCopyBtn) heroCopyBtn.classList.add("hidden");
+    if (heroPlanSlot) heroPlanSlot.textContent = "";
+  }
+}
+
+function scheduleHideHeroSpeechBox(delayMs = 1800) {
+  if (heroSpeechHideTimer) {
+    clearTimeout(heroSpeechHideTimer);
+  }
+  heroSpeechHideTimer = setTimeout(() => {
+    heroSpeechHideTimer = null;
+    if (isSendingMessage || activeAudio || activeUtterances > 0) return;
+    hideHeroSpeechBox(false);
+  }, delayMs);
+}
+
 function setWaveformActive(active, stateLabel = null) {
   if (statusWaveform) {
     statusWaveform.classList.toggle("active", Boolean(active));
@@ -203,9 +249,28 @@ function setWaveformActive(active, stateLabel = null) {
   }
 }
 
+function openSidebarDrawer(open) {
+  if (!sidebar) return;
+  const shouldOpen = Boolean(open);
+  sidebar.classList.toggle("open", shouldOpen);
+  if (sidebarBackdrop) {
+    sidebarBackdrop.classList.toggle("hidden", !shouldOpen);
+  }
+}
+
+function applyWorkspaceTheme(themeName) {
+  const resolved = themeName === "midnight" ? "midnight" : "studio";
+  document.body.dataset.theme = resolved;
+  const bg = resolved === "midnight" ? "#080d19" : "#121513";
+  document.documentElement.style.background = bg;
+  if (workspaceThemeSelect) {
+    workspaceThemeSelect.value = resolved;
+  }
+}
+
 function setActiveSection(section) {
   activeSection = section;
-  if (sidebar) sidebar.classList.remove("open");
+  openSidebarDrawer(false);
 
   const effectiveNav = section;
   navPills.forEach((btn) => btn.classList.toggle("active", btn.dataset.nav === effectiveNav));
@@ -216,7 +281,14 @@ function setActiveSection(section) {
   viewMemory.classList.toggle("hidden", section !== "memory");
   viewIntelligence.classList.toggle("hidden", section !== "intelligence");
   viewNavigation.classList.toggle("hidden", section !== "navigation");
+  if (viewMusic) {
+    viewMusic.classList.toggle("hidden", section !== "music");
+  }
   viewSettings.classList.toggle("hidden", section !== "settings");
+
+  if (section !== "music") {
+    window.seanMusic?.onLeave?.();
+  }
 
   if (section === "chat") {
     setHomeMode("chat");
@@ -228,10 +300,29 @@ function setActiveSection(section) {
     Promise.all([loadSystemOverview(), loadRules()]);
   } else if (section === "navigation") {
     Promise.all([loadSystemOverview(), loadBoundaries()]);
+  } else if (section === "music") {
+    window.seanMusic?.onEnter?.();
   } else if (section === "settings") {
     loadSystemOverview();
   }
-  window.seanAvatar?.setPaused?.(!(activeSection === "home" && homeMode === "avatar"));
+
+  // Dock S.E.A.N.'s 3D avatar smoothly on the side inside Music Helper, or return it to Home
+  const avatarStage = document.getElementById("avatar-stage");
+  const avatarHeroHost = document.getElementById("avatar-hero-host");
+  const musicAvatarHost = document.getElementById("music-avatar-host");
+  if (avatarStage && avatarHeroHost && musicAvatarHost) {
+    if (section === "music" && avatarStage.parentElement !== musicAvatarHost) {
+      musicAvatarHost.appendChild(avatarStage);
+      setTimeout(() => window.seanAvatar?.resize?.(), 40);
+    } else if (section !== "music" && avatarStage.parentElement !== avatarHeroHost) {
+      avatarHeroHost.insertBefore(avatarStage, avatarHeroHost.querySelector("#hero-greeting-card"));
+      setTimeout(() => window.seanAvatar?.resize?.(), 40);
+    }
+  }
+
+  const avatarActive =
+    (activeSection === "home" && homeMode === "avatar") || activeSection === "music";
+  window.seanAvatar?.setPaused?.(!avatarActive);
 }
 
 function setHomeMode(nextMode) {
@@ -302,6 +393,9 @@ function stopSpeaking() {
   voiceStopBtn.classList.add("hidden");
   window.seanAvatar?.endSpeechSession?.();
   setWaveformActive(isListening, isListening ? "Listening" : "Ready");
+  if (!isSendingMessage) {
+    hideHeroSpeechBox(false);
+  }
 }
 
 async function loadVoiceStatus() {
@@ -386,6 +480,7 @@ function speakSentence(sentence) {
           audio.playbackRate = voiceRate;
           activeAudio = audio;
           voiceStopBtn.classList.remove("hidden");
+          showHeroSpeechBox("Speaking");
           window.seanAvatar?.startSpeechSession?.({
             contextStyle: currentSpeechStyle,
             expression: currentSpeechExpression,
@@ -402,6 +497,7 @@ function speakSentence(sentence) {
               voiceStopBtn.classList.add("hidden");
               window.seanAvatar?.endSpeechSession?.();
               setWaveformActive(false, "Ready");
+              scheduleHideHeroSpeechBox(1600);
             }
             resolve();
             if (!activeAudio && activeUtterances === 0) {
@@ -429,6 +525,7 @@ function speakSentence(sentence) {
   utterance.onstart = () => {
     activeUtterances += 1;
     voiceStopBtn.classList.remove("hidden");
+    showHeroSpeechBox("Speaking");
     window.seanAvatar?.startSpeechSession?.({
       contextStyle: currentSpeechStyle,
       expression: currentSpeechExpression,
@@ -457,6 +554,7 @@ function speakSentence(sentence) {
       voiceStopBtn.classList.add("hidden");
       window.seanAvatar?.endSpeechSession?.();
       setWaveformActive(false, "Ready");
+      scheduleHideHeroSpeechBox(1600);
       scheduleVoiceChatResume();
     }
   };
@@ -492,8 +590,8 @@ async function speakFullReply(rawText) {
   if (cleaned) speakSentence(cleaned);
 }
 
-window.seanSpeakLine = (rawText) => {
-  if (!voiceEnabled || (!speechSupported && !serverTtsReady)) return false;
+window.seanSpeakLine = (rawText, { force = false } = {}) => {
+  if ((!voiceEnabled && !force) || (!speechSupported && !serverTtsReady)) return false;
   stopSpeaking();
   const cleaned = cleanForSpeechClient(rawText);
   if (!cleaned) return false;
@@ -548,6 +646,8 @@ function startMicCapture({ autoSubmit = false } = {}) {
       if (heroReplyText) {
         heroReplyText.textContent =
           "Microphone permission was blocked. Allow microphone access in your browser to use Voice Chat.";
+        showHeroSpeechBox("Notice");
+        scheduleHideHeroSpeechBox(5500);
       }
       return;
     }
@@ -1122,6 +1222,7 @@ async function selectConversation(convId) {
     renderFormattedText(heroReplyText, lastReply);
     heroCopyBtn.classList.remove("hidden");
   }
+  hideHeroSpeechBox(false);
   await loadConversations();
 }
 
@@ -1131,13 +1232,7 @@ function startNewChat() {
   localStorage.removeItem(CONV_STORAGE_KEY);
   updateActiveChatControls();
   clearChatMessages();
-  if (heroReplyText) {
-    lastHeroReplyRaw = "";
-    heroReplyText.textContent =
-      "Hey! 👋 Fresh conversation ready. What shall we explore or build together?";
-    heroCopyBtn.classList.add("hidden");
-  }
-  if (heroPlanSlot) heroPlanSlot.textContent = "";
+  hideHeroSpeechBox(true);
   window.seanAvatar?.wave("Fresh thread started!");
   loadConversations();
   messageInput.focus();
@@ -1234,6 +1329,7 @@ async function sendMessage(rawText) {
     heroCopyBtn.classList.add("hidden");
   }
   if (heroPlanSlot) heroPlanSlot.textContent = "";
+  showHeroSpeechBox("Thinking...");
 
   isSendingMessage = true;
   sendBtn.disabled = true;
@@ -1380,6 +1476,7 @@ async function sendMessage(rawText) {
           if (heroReplyText) {
             lastHeroReplyRaw = fullReply;
             renderFormattedText(heroReplyText, fullReply);
+            showHeroSpeechBox(voiceEnabled ? "Speaking" : "Replying");
           }
           flushSpeakableSentences(false);
           chatLog.scrollTop = chatLog.scrollHeight;
@@ -1440,6 +1537,8 @@ async function sendMessage(rawText) {
     assistantEl.textContent = errText;
     if (heroReplyText) {
       heroReplyText.textContent = errText;
+      showHeroSpeechBox("Notice");
+      scheduleHideHeroSpeechBox(6000);
     }
   } finally {
     isSendingMessage = false;
@@ -1448,6 +1547,12 @@ async function sendMessage(rawText) {
     if (activeUtterances === 0 && !activeAudio) {
       window.seanAvatar?.setState("idle");
       setWaveformActive(false, "Ready");
+      if (!voiceEnabled || (!speechSupported && !serverTtsReady)) {
+        const readDelay = fullReply ? Math.min(10000, Math.max(4200, fullReply.length * 42)) : 1400;
+        scheduleHideHeroSpeechBox(readDelay);
+      } else {
+        scheduleHideHeroSpeechBox(2200);
+      }
       scheduleVoiceChatResume();
     }
     if (!voiceChatActive) {
@@ -2151,9 +2256,37 @@ if (heroCopyBtn) {
 
 if (sidebarToggleBtn) {
   sidebarToggleBtn.addEventListener("click", () => {
-    sidebar.classList.toggle("open");
+    openSidebarDrawer(!sidebar.classList.contains("open"));
   });
 }
+
+if (sidebarBackdrop) {
+  sidebarBackdrop.addEventListener("click", () => openSidebarDrawer(false));
+}
+
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && sidebar?.classList.contains("open")) {
+    openSidebarDrawer(false);
+  }
+});
+
+studioPropBtns.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const prop = btn.dataset.prop;
+    if (prop === "guitar" || prop === "piano") {
+      setActiveSection("music");
+      window.seanMusic?.selectInstrument?.(prop);
+    } else if (prop === "memory") {
+      setActiveSection("memory");
+    } else if (prop === "projects") {
+      setActiveSection("navigation");
+    } else if (prop === "intel") {
+      setActiveSection("intelligence");
+    } else if (prop === "settings") {
+      setActiveSection("settings");
+    }
+  });
+});
 
 if (rightPanelToggleBtn) {
   rightPanelToggleBtn.addEventListener("click", () => {
@@ -2353,6 +2486,16 @@ if (therapistPreviewBtn) {
       therapistPreviewOn,
       therapistPreviewOn ? "sad" : "neutral"
     );
+  });
+}
+
+if (workspaceThemeSelect) {
+  const savedTheme = localStorage.getItem(WORKSPACE_THEME_KEY) || "studio";
+  applyWorkspaceTheme(savedTheme);
+  workspaceThemeSelect.addEventListener("change", () => {
+    const val = workspaceThemeSelect.value === "midnight" ? "midnight" : "studio";
+    localStorage.setItem(WORKSPACE_THEME_KEY, val);
+    applyWorkspaceTheme(val);
   });
 }
 
@@ -2735,9 +2878,9 @@ async function init() {
   if (window.__MIRROR_STANDALONE__ === true && "serviceWorker" in navigator) {
     navigator.serviceWorker.register("./sw.js").catch(() => {});
   }
-  if (localStorage.getItem(RIGHT_COLLAPSED_KEY) === "true") {
-    mirrorBody.classList.add("right-collapsed");
-  }
+  applyWorkspaceTheme(localStorage.getItem(WORKSPACE_THEME_KEY) || "studio");
+  const rightCollapsedPref = localStorage.getItem(RIGHT_COLLAPSED_KEY);
+  mirrorBody.classList.toggle("right-collapsed", rightCollapsedPref !== "false");
   updateClockAndDate();
   setInterval(updateClockAndDate, 1000);
   applyEcoModeUI();
@@ -2745,6 +2888,24 @@ async function init() {
   setupAvatarCustomizer();
   setupProjectsAndTasks();
   setupMicInput();
+  window.seanAvatar?.setSceneOverlayHandler?.((kind, payload = {}) => {
+    const card = document.getElementById("hero-code-card");
+    const titleEl = document.getElementById("hero-code-title");
+    const bodyEl = document.getElementById("hero-code-body");
+    if (!card) return;
+    if (kind === "show_code") {
+      if (titleEl) titleEl.textContent = String(payload.title || "LIVE CODE");
+      if (bodyEl) {
+        bodyEl.textContent = String(
+          payload.code ||
+            "def solve_step_by_step(data):\n    clean = [x for x in data if x]\n    return len(clean)\n\nprint(solve_step_by_step([1, 2, 3]))"
+        );
+      }
+      card.classList.remove("hero-code-hidden");
+    } else if (kind === "hide_code") {
+      card.classList.add("hero-code-hidden");
+    }
+  });
   updateVoiceControlsUI();
   setHomeMode(homeMode);
 
